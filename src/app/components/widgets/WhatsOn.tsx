@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { MEMBERS, ROOMS, catOf, eventsAround, fromCalItems, ics, roomOf, ticketPrice, type VenueEvent } from "../../../lib/venue/data";
+import { MEMBERS, ROOMS, catOf, eventsAround, fromCalItems, ics, roomOf, roomsName, ticketPrice, type VenueEvent } from "../../../lib/venue/data";
 import { bookRoom, buyTickets, cleanName, setSession, useVenueSession } from "../../../lib/venue/session";
 import { membersConfigured } from "../../../lib/members/env";
 import type { CalItem } from "../../../lib/events/constants";
@@ -577,7 +577,7 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
               </div>
               <div className="flex gap-3">
                 <dt className="w-16 text-white/45">Where</dt>
-                <dd>{roomOf(open.room).name}</dd>
+                <dd>{roomsName(open)}</dd>
               </div>
               {!locked(open) && open.price && (
                 <div className="flex gap-3">
@@ -819,7 +819,7 @@ function ListView({
                       </span>
                       <span className="mt-0.5 block truncate text-[12.5px] text-white/40">
                         <span className="max-sm:hidden">{c.name} · </span>
-                        {roomOf(e.room).name} · until {fmtTime(e.end)}
+                        {roomsName(e)} · until {fmtTime(e.end)}
                         {!locked(e) && e.price && <span className="sm:hidden"> · {e.price}</span>}
                       </span>
                     </span>
@@ -1050,7 +1050,7 @@ function MonthView({
                   <span className="w-28 text-[13px] tabular-nums text-white/60">{fmtRange(e)}</span>
                   <span className="flex-1 text-[15px]">{title(e)}</span>
                   {locked(e) && <Lock />}
-                  <span className="text-[13px] text-white/50">{roomOf(e.room).name}</span>
+                  <span className="text-[13px] text-white/50">{roomsName(e)}</span>
                 </button>
               </li>
             ))}

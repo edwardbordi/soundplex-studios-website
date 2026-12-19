@@ -1,6 +1,6 @@
 "use client";
 
-import { catOf, roomOf, type VenueEvent } from "../../../lib/venue/data";
+import { catOf, roomsName, type VenueEvent } from "../../../lib/venue/data";
 import { hideTip, showTip } from "./CalTip";
 
 /**
@@ -173,7 +173,7 @@ export default function TimeGrid({
                       {!short && (
                         <span className="mt-0.5 block truncate pl-[12px] text-white/40">
                           {t(e.start)}
-                          {single ? ` – ${t(e.end)} · ${roomOf(e.room).name}` : ""}
+                          {single ? ` – ${t(e.end)} · ${roomsName(e)}` : ""}
                         </span>
                       )}
                     </button>

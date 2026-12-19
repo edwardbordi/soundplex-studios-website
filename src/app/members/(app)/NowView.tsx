@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CalItem } from "../../../lib/events/constants";
-import { MEMBERS, ROOMS, catOf, roomOf, type VenueEvent } from "../../../lib/venue/data";
+import { MEMBERS, ROOMS, catOf, roomOf, roomsName, type VenueEvent } from "../../../lib/venue/data";
 import { setSession, useVenueSession } from "../../../lib/venue/session";
 import { Avatar } from "./MemberShell";
 import { useState } from "react";
@@ -31,7 +31,7 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
   if (!now) return <div className="h-96" aria-hidden="true" />;
 
   const liveIn = (room: string) => events.find((e) => e.room === room && !e.ambient && isLive(e, now)) ?? events.find((e) => e.room === room && isLive(e, now));
-  const upcoming = events.filter((e) => e.end > now && e.visibility !== "private" && !e.ambient).slice(0, 5);
+  const upcoming = events.filter((e) => e.end > now && (e.visibility !== "private" || e.mine) && !e.ambient).slice(0, 5);
   const here = s.checkedIn;
   const sampleIn = (room: string) => SAMPLE_HERE.filter((m) => m.room === room);
 
@@ -185,7 +185,7 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
             <span className="h-2 w-2 rounded-full" style={{ background: cat.color }} aria-hidden="true" />
             {fmtDay(e.start, now)}, {fmtRange(e)}
           </span>
-          <span>· {roomOf(e.room).name}</span>
+          <span>· {roomsName(e)}</span>
           {e.visibility === "members" && <span className="text-(--mx-gold-text)">· Members</span>}
           {count !== undefined && count > 0 && <span>· {count} going</span>}
         </p>
@@ -202,7 +202,13 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
           </p>
         )}
       </div>
-      {e.visibility === "private" ? (
+      {e.mine ? (
+        // Their own room booking (Ed, 2026-12-19). No cancel here until George's policy is set.
+        <span className="shrink-0 text-right text-[12.5px] leading-snug text-(--mx-soft)">
+          <span className="block font-medium text-(--mx-gold-text)">Your booking</span>
+          <span className="block text-(--mx-faint)">To change it, text George</span>
+        </span>
+      ) : e.visibility === "private" ? (
         <span className="shrink-0 text-[12.5px] text-(--mx-faint)">Room booked</span>
       ) : e.rsvp?.admission === "ticket" ? (
         e.rsvp.ticketUrl ? (
