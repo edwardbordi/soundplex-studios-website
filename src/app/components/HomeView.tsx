@@ -55,7 +55,7 @@ const placeJsonLd = {
     {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-      opens: "12:00",
+      opens: "09:00", // site-config HOURS_SPEC (George, 2026-12-18); Sundays are members-only, so not public hours
       closes: "20:00",
     },
   ],

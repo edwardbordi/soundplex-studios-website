@@ -88,6 +88,34 @@ export async function upsertContact(c:{ firstName: string; lastName?: string; em
   return id;
 }
 
+/** A calendar's (first) team member, memoised: who its appointments belong to. HIGHLEVEL_USER_ID wins if set. */
+const owners = new Map<string, string | null>();
+export async function calendarOwnerId(calendarId: string): Promise<string | null> {
+  const env = process.env.HIGHLEVEL_USER_ID?.trim(); // blank = absent
+  if (env) return env;
+  if (owners.has(calendarId)) return owners.get(calendarId) ?? null;
+  const r = await hl(`/calendars/${calendarId}`, { version: "2021-04-15" });
+  const cal = ((r.json.calendar ?? r.json) as Json) ?? {};
+  const team = (Array.isArray(cal.teamMembers) ? cal.teamMembers : []) as Json[];
+  const pick = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  // Personal calendars can come back with no teamMembers; then the calendar's own user fields,
+  // then whoever the calendar's existing appointments are assigned to (Ed, 2026-12-19: 422
+  // "assignedUserId is missing" on a room booking).
+  let id =
+    pick(team.find((m) => pick(m.userId))?.userId) ?? pick(cal.userId) ?? pick(cal.assignedUserId) ?? pick(cal.ownerId) ?? pick((cal.owner as Json | undefined)?.userId);
+  if (!id) {
+    const cfg = askHighLevel();
+    if (cfg) {
+      const now = Date.now();
+      const ev = await hl(`/calendars/events?locationId=${encodeURIComponent(cfg.locationId)}&calendarId=${encodeURIComponent(calendarId)}&startTime=${now}&endTime=${now + 60 * 86_400_000}`, { version: "2021-04-15" });
+      id = ((ev.json.events as Json[]) ?? []).map((e) => pick(e.assignedUserId)).find(Boolean) ?? null;
+    }
+  }
+  if (!id) console.error("[ask:highlevel] no team member found for calendar", calendarId, "keys:", Object.keys(cal).join(","));
+  if (r.ok && id) owners.set(calendarId, id);
+  return id;
+}
+
 export const tag = (id: string, tags: string[]) => hl(`/contacts/${id}/tags`, { body: { tags } });
 export const note = (id: string, body: string) => hl(`/contacts/${id}/notes`, { body: { body } });
 
@@ -172,11 +200,19 @@ export async function book(b: {
         title: b.roomName ? `${b.roomName} · ${name} (member, ${b.hours ?? 2}h)` : `${name} · booked from the website`,
         appointmentStatus: "confirmed",
         toNotify: true,
+        // A room for 2–8 hours: HighLevel only accepts its own slot length (an hour) unless told to
+        // skip its slot check ("Selected slot duration is not a valid duration option", Ed
+        // 2026-12-19). Every hour was checked free just above, so skipping its check is safe.
+        ...(b.hours ? { ignoreFreeSlotValidation: true, ignoreDateRange: true } : {}),
+        // Skipping the slot check also skips HighLevel picking the team member, and it then wants
+        // one named (5 Degrees learned this: "assignedUserId is missing"). The calendar's own.
+        ...(b.hours && (await calendarOwnerId(calendarId)) ? { assignedUserId: await calendarOwnerId(calendarId) } : {}),
       },
     });
     if (!appt.ok) {
       console.error("[ask:highlevel] appointment failed", appt.status, appt.json);
-      return { ok: false, taken: appt.status === 400 || appt.status === 409 };
+      // Only a real clash is "taken"; anything else is "couldn't book just now".
+      return { ok: false, taken: appt.status === 409 || /not available|already booked|slot.*taken/i.test(String((appt.json as Json).message ?? "")) };
     }
     await tag(id, b.roomName ? ["member-room-booking", "source-members-area"] : ["ask-booked", "source-ask-widget", ...(b.smsConsent ? ["sms-consent-yes"] : [])]);
     await note(

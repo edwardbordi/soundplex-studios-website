@@ -35,7 +35,20 @@ function fromToday(day: string, today: string): string {
 
 export type DatePreview = { roomName?: string; image?: string; imageAlt?: string; what?: string };
 
-export default function DatePicker({ value, onChange, label = "Pick a date", preview }: { value: string; onChange: (v: string) => void; label?: string; preview?: DatePreview }) {
+export default function DatePicker({
+  value,
+  onChange,
+  label = "Pick a date",
+  preview,
+  isDisabled,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label?: string;
+  preview?: DatePreview;
+  /** Days that can't be picked beyond the past ones (e.g. fully booked, or closed). */
+  isDisabled?: (day: string) => boolean;
+}) {
   const today = useSyncExternalStore(noop, todayKey, () => null);
   const [view, setView] = useState<string | null>(null); // "YYYY-MM" the visitor paged to
 
@@ -80,12 +93,14 @@ export default function DatePicker({ value, onChange, label = "Pick a date", pre
           if (!d) return <span key={`b${i}`} />;
           const k = keyOf(y, month, d);
           const past = k < today;
+          const off = past || (isDisabled?.(k) ?? false);
           const picked = k === value;
           return (
             <button
               key={k}
               type="button"
-              disabled={past}
+              disabled={off}
+              title={!past && off ? "Fully booked, or closed to the public" : undefined}
               aria-pressed={picked}
               aria-label={new Date(y, month, d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
               onClick={() => onChange(picked ? "" : k)}
