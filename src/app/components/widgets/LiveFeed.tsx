@@ -101,7 +101,7 @@ export default function LiveFeed({ events }: { events: VenueEvent[] }) {
         const when =
           up.start.getTime() - now < 36 * 3_600_000
             ? `starts in ${until(up.start, now)}`
-            : `is next, ${up.start.toLocaleDateString("en-US", { weekday: "short" })} ${up.start.toLocaleTimeString("en-US", { hour: "numeric", minute: up.start.getMinutes() ? "2-digit" : undefined })}`;
+            : `is next, ${up.start.toLocaleDateString("en-US", up.start.getTime() - now > 6 * 86_400_000 ? { weekday: "short", month: "short", day: "numeric" } : { weekday: "short" })} ${up.start.toLocaleTimeString("en-US", { hour: "numeric", minute: up.start.getMinutes() ? "2-digit" : undefined })}`;
         pushFeed({ audience: "all", kind: "soon", text: `${up.title} ${when}${left !== null && left >= 0 ? ` · ${left} tickets left` : ""}` });
       }
     };
