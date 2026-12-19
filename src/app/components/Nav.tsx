@@ -19,10 +19,10 @@ import { MembershipMega, ProductionsMega, RoomsMega } from "./NavMega";
  * legible. Every other page: sticky. On both, scrolling past the top condenses it —
  * tighter padding, a smaller logo, a solid dark bar with a soft blur (Ed, 2026-10-28).
  */
-export default function Nav({ overlay = false }: { overlay?: boolean }) {
+export default async function Nav({ overlay = false }: { overlay?: boolean }) {
   // The mega menus' live bits (what's in each room, the next show): the same calendar the
   // site's live widget reads. Public + members titles only; private bookings arrive stripped.
-  const items = getCalendarItems();
+  const items = await getCalendarItems();
   return (
     <>
     {/* The header FLOATS (fixed) on every page, and on inner pages a spacer holds its full

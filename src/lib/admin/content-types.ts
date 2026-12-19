@@ -6,8 +6,8 @@
  * a schema cannot say about itself: where files live, how they are named, which field
  * is the body.
  *
- * SoundPlex has four types: Blog posts, Events (Studio Productions), Rooms, Members (the
- * Connection Wall). George and his team edit all four.
+ * SoundPlex has five types: Blog posts, Events (Studio Productions), Recurring productions,
+ * Rooms, Members (the Connection Wall). George and his team edit all five.
  */
 
 import { defineContentType } from "@realiizlabs/admin/forms";
@@ -16,6 +16,7 @@ import { postFrontmatterSchema } from "../blog/schema";
 import { eventFrontmatterSchema, EVENT_GROUPS_ON, ROOM_SLUGS } from "../events/schema";
 import { roomFrontmatterSchema } from "../rooms/schema";
 import { memberFrontmatterSchema } from "../members/schema";
+import { seriesFrontmatterSchema } from "../series/schema";
 
 export const posts = defineContentType({
   id: "posts",
@@ -86,13 +87,28 @@ export const members = defineContentType({
   ],
 });
 
-export const contentTypes = { posts, events, rooms, members } as const;
+/** Recurring productions: the details for bookings that live in the rooms' HighLevel calendars. */
+export const series = defineContentType({
+  id: "series",
+  label: "Recurring productions",
+  singular: "Recurring production",
+  schema: seriesFrontmatterSchema,
+  folder: "content/series",
+  filename: (fm) => `${String(fm.slug)}.mdx`,
+  body: null,
+  images: ["heroImage"],
+  order: ["title", "slug", "ready", "visibility", "kind", "summary", "producer", "hostNote", "heroImage", "heroImageAlt"],
+  groups: [{ label: "Internal (never on the site)", fields: ["host", "notes", "alsoMatches"] }],
+});
+
+export const contentTypes = { posts, events, series, rooms, members } as const;
 export type ContentTypeId = keyof typeof contentTypes;
 
 /** Where a published item lives on the public site, per type — a type with no page of its own is simply absent. */
 export const PUBLIC_URLS: Record<string, (slug: string) => string | null> = {
   posts: (slug) => `/blog/${slug}`,
   events: (slug) => `/studio-productions/${slug}`,
+  series: () => null,
   rooms: (slug) => `/rooms/${slug}`,
   members: () => null,
 };

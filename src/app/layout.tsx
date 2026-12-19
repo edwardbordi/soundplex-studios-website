@@ -130,7 +130,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const calendarItems = await getCalendarItems();
   return (
     // data-scroll-behavior="smooth": Next turns smooth scrolling OFF while it changes page, so a
     // new page starts at the top instead of gliding (and stopping) partway down. Smooth scrolling
@@ -160,7 +161,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             fetched once a reviewer switches that widget on. Delete at launch. */}
         <PreviewChrome />
         {/* "Live at SoundPlex" — bottom LEFT, every page (simulated while the sample calendar is on). */}
-        <SiteLiveFeed items={getCalendarItems()} showSamples={SHOW_SAMPLE_EVENTS} />
+        <SiteLiveFeed items={calendarItems} showSamples={SHOW_SAMPLE_EVENTS} />
         {/* "Ask us anything" — bottom right; hidden until ANTHROPIC_API_KEY is set in Vercel. */}
         <AskWidgetLazy />
         {/* Real member sign-in → the site's member session (does nothing until the members DB is connected). */}

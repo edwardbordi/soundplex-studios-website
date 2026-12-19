@@ -34,9 +34,9 @@ export const metadata = buildPageMetadata({
 const GOLD = "#d4a030";
 const DISPLAY = "font-[family-name:var(--font-poppins)]";
 
-export default function StudioProductionsPage() {
+export default async function StudioProductionsPage() {
   const now = new Date();
-  const items = getCalendarItems(now);
+  const items = await getCalendarItems(now);
   const { upcoming, past } = getUpcomingAndPast(now);
   const upcomingFm = getPublicEvents().filter((e) => upcoming.some((u) => u.slug === e.slug));
   const rooms = getAllRooms().map(({ frontmatter: r }) => r);
