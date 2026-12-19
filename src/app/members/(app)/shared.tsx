@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { reconcileRsvps } from "../../../lib/members/rsvps";
+import { loadServerRsvps, reconcileRsvps } from "../../../lib/members/rsvps";
 import type { CalItem } from "../../../lib/events/constants";
 import { eventsAround, fromCalItems, type VenueEvent } from "../../../lib/venue/data";
 
@@ -29,13 +29,16 @@ export function useEvents(items: CalItem[], showSamples: boolean, now: Date | nu
     () => (now ? [...fromCalItems(items), ...(showSamples ? eventsAround(now) : [])].sort((a, b) => a.start.getTime() - b.start.getTime()) : []),
     [day, items, showSamples], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  // RSVPs to productions no longer on the calendar drop off, so "My RSVPs" matches "Going".
-  useEffect(() => reconcileRsvps(events), [events]);
+  // The member's RSVPs from HighLevel, then: samples no longer on the calendar drop off, and
+  // real ones get their end times, so "My RSVPs" matches "Going".
+  useEffect(() => {
+    loadServerRsvps().then(() => reconcileRsvps(events));
+  }, [events]);
   return events;
 }
 
-// ── RSVPs (this browser for now): lib/members/rsvps.ts, so the avatar menu can count them too ──
-export { toggleRsvp, useRsvps } from "../../../lib/members/rsvps";
+// ── RSVPs: HighLevel for real productions, this browser for samples (lib/members/rsvps.ts) ──
+export { rsvpIdOf, toggleRsvp, useGoing, useRsvps } from "../../../lib/members/rsvps";
 
 // ── Formatting ──
 export const fmtTime = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: d.getMinutes() ? "2-digit" : undefined });

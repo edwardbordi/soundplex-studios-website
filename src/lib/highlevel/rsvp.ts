@@ -1,0 +1,224 @@
+import "server-only";
+import { rsvpKey } from "../events/constants";
+import { SITE_TIMEZONE } from "../site-config";
+import { SMS_CONSENT_TEXT } from "../sms-consent";
+import { askHighLevel, hl, note, tag, upsertContact } from "./ask";
+import { CANCELLED, getJson, parseHlTime, slices } from "./room-calendar";
+
+/**
+ * RSVPs, the 5 Degrees way (Ed, 2026-12-19): one RSVP = one appointment for that person on the
+ * room's RSVP calendar (a HighLevel Class Booking calendar), at that session's time. HighLevel
+ * then shows "14/80 booked" per session, a "24 hours before" workflow can remind everyone, and
+ * the person's contact gets an rsvp-<production> tag. Free RSVPs come from the site; a paid
+ * production's HighLevel payment page books onto the same calendar, so counts work either way.
+ *
+ * Env: RSVP_CALENDAR_IDS = {"studio-a":"…","sound-lounge":"…","wood-room":"…"} (these are NOT the
+ * room calendars: those hold the productions; these hold the people coming).
+ *
+ * ⚠ A HighLevel appointment holds ONE contact, so the party size lives in the TITLE:
+ *   "Kind Kamera — Jane Doe (party of 3)"; no suffix when someone comes alone.
+ * We write both ends of that string (bookRsvp and PARTY_OF below). Change one, change both.
+ * An unparseable title counts as 1, so a drift under-counts rather than turning people away.
+ *
+ * ⚠ Capacity is checked HERE, not by HighLevel's seat limit: bookings send
+ * ignoreFreeSlotValidation, so HighLevel's own limit does nothing (same as 5 Degrees).
+ */
+
+const PARTY_OF = /\(party of (\d+)\)\s*$/;
+/** Class Booking calendars show their own name instead of our title (seen 2026-12-19), so the party size is ALSO written to the description. */
+const PARTY_DESC = /party of (\d+)/i;
+const RSVP_TAG = "rsvp-calendars";
+
+export function rsvpCalendars(): Record<string, string> {
+  if (!askHighLevel()) return {};
+  try {
+    const raw = JSON.parse(process.env.RSVP_CALENDAR_IDS || "{}") as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].trim().length > 0).map(([k, v]) => [k, v.trim()]));
+  } catch {
+    console.error("[rsvp] RSVP_CALENDAR_IDS isn't valid JSON");
+    return {};
+  }
+}
+
+type Raw = Record<string, unknown>;
+/** Seats one RSVP holds: "(party of N)" in its title, or "Party of N" in its description. Else 1. */
+const seatsOf = (r: Raw) => {
+  const m =
+    (typeof r.title === "string" ? r.title.match(PARTY_OF) : null) ??
+    (typeof r.description === "string" ? r.description.match(PARTY_DESC) : null) ??
+    (typeof r.notes === "string" ? r.notes.match(PARTY_DESC) : null);
+  const n = m ? Number(m[1]) : 1;
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+const live = (r: Raw) => !CANCELLED.has(String(r.appointmentStatus ?? "").toLowerCase()) && r.deleted !== true;
+
+/** How many are going, per session key (room@startMs), across every room's RSVP calendar. Cached 60 s. */
+export async function getRsvpCounts(from: Date, to: Date): Promise<Map<string, number> | undefined> {
+  const cfg = askHighLevel();
+  const cals = Object.entries(rsvpCalendars());
+  if (!cfg || !cals.length) return undefined;
+  const out = new Map<string, number>();
+  await Promise.all(
+    cals.flatMap(([room, calendarId]) =>
+      slices(from, to).map(async ([a, b]) => {
+        const j = await getJson(`/calendars/events?locationId=${encodeURIComponent(cfg.locationId)}&calendarId=${encodeURIComponent(calendarId)}&startTime=${a}&endTime=${b}`, cfg.token, RSVP_TAG);
+        for (const r of (j?.events as Raw[]) ?? []) {
+          const start = parseHlTime(r.startTime);
+          if (!start || !live(r)) continue;
+          const k = rsvpKey(room, start.getTime());
+          out.set(k, (out.get(k) ?? 0) + seatsOf(r));
+        }
+      }),
+    ),
+  );
+  return out;
+}
+
+/** Fresh (uncached) look at one session on one RSVP calendar: seats taken and who holds them. */
+async function session(calendarId: string, locationId: string, startMs: number) {
+  const r = await hl(`/calendars/events?locationId=${encodeURIComponent(locationId)}&calendarId=${encodeURIComponent(calendarId)}&startTime=${startMs - 3_600_000}&endTime=${startMs + 3_600_000}`, { version: "2021-04-15" });
+  if (!r.ok) return null;
+  const mine = ((r.json.events as Raw[]) ?? []).filter((e) => live(e) && Math.abs((parseHlTime(e.startTime)?.getTime() ?? 0) - startMs) < 60_000);
+  return { appts: mine, seats: mine.reduce((s, e) => s + seatsOf(e), 0) };
+}
+
+const owners = new Map<string, string | null>();
+async function calendarOwner(calendarId: string): Promise<string | null> {
+  const env = process.env.HIGHLEVEL_USER_ID?.trim(); // blank = absent (5 Degrees, 2026-09-16 outage)
+  if (env) return env;
+  if (owners.has(calendarId)) return owners.get(calendarId) ?? null;
+  const r = await hl(`/calendars/${calendarId}`, { version: "2021-04-15" });
+  const id = ((r.json.calendar as { teamMembers?: { userId?: string }[] } | undefined)?.teamMembers?.[0]?.userId ?? "").trim() || null;
+  if (r.ok) owners.set(calendarId, id);
+  return id;
+}
+
+export type RsvpResult =
+  | { ok: true; going: number; party: number }
+  | { ok: false; full?: boolean; left?: number; error: string };
+
+/**
+ * Book (or update the party size of) one person's RSVP. The same contact RSVPing again to the
+ * same session updates their appointment instead of adding a second one.
+ */
+export async function bookRsvp(r: {
+  room: string;
+  start: Date;
+  end: Date;
+  production: { slug: string; title: string; capacity: number };
+  person: { firstName: string; lastName: string; email: string; phone: string };
+  party: number;
+  member: boolean;
+  smsConsent: boolean;
+  page: string;
+  ip: string;
+}): Promise<RsvpResult> {
+  const cfg = askHighLevel();
+  const calendarId = rsvpCalendars()[r.room];
+  if (!cfg || !calendarId) return { ok: false, error: "RSVPs aren't open for this room yet." };
+  try {
+    const contactId = await upsertContact({
+      firstName: r.person.firstName,
+      lastName: r.person.lastName,
+      email: r.person.email || undefined,
+      phone: r.person.phone || undefined,
+      source: r.member ? "Members area RSVP" : "soundplexstudios.com RSVP",
+    });
+    if (!contactId) return { ok: false, error: "Couldn't save your RSVP just now. Try again in a minute." };
+
+    const s = await session(calendarId, cfg.locationId, r.start.getTime());
+    if (!s) return { ok: false, error: "Couldn't check the room just now. Try again in a minute." };
+    const existing = s.appts.find((a) => a.contactId === contactId);
+    const others = s.seats - (existing ? seatsOf(existing) : 0);
+    if (others + r.party > r.production.capacity) {
+      const left = Math.max(0, r.production.capacity - others);
+      return { ok: false, full: true, left, error: left ? `Only ${left} ${left === 1 ? "spot" : "spots"} left.` : "This one's full." };
+    }
+
+    const owner = await calendarOwner(calendarId);
+    if (!owner) return { ok: false, error: "RSVPs aren't set up for this room yet." };
+    const name = [r.person.firstName, r.person.lastName].filter(Boolean).join(" ");
+    const body = {
+      calendarId,
+      locationId: cfg.locationId,
+      contactId,
+      assignedUserId: owner,
+      title: `${r.production.title} — ${name}${r.party > 1 ? ` (party of ${r.party})` : ""}`,
+      description: `${r.production.title}. Party of ${r.party}.${r.member ? " Member." : ""}`,
+      startTime: r.start.toISOString(),
+      endTime: r.end.toISOString(),
+      appointmentStatus: "confirmed",
+      ignoreFreeSlotValidation: true,
+      ignoreDateRange: true,
+    };
+    const res = existing
+      ? await hl(`/calendars/events/appointments/${String(existing.id)}`, { method: "PUT", version: "2021-04-15", body })
+      : await hl("/calendars/events/appointments", { version: "2021-04-15", body });
+    if (!res.ok) {
+      console.error("[rsvp] appointment rejected", JSON.stringify({ status: res.status, sent: { ...body, contactId: "…" }, got: res.json }));
+      return { ok: false, error: "Couldn't save your RSVP just now. Try again in a minute." };
+    }
+
+    if (!existing) {
+      await tag(contactId, [`rsvp-${r.production.slug}`, r.member ? "source-members-area" : "source-website-rsvp", ...(r.smsConsent ? ["sms-consent-yes"] : [])]);
+      const when = r.start.toLocaleString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+      await note(
+        contactId,
+        `RSVP${r.member ? " (member)" : ""}: ${r.production.title}, ${when}${r.party > 1 ? `, party of ${r.party}` : ""}. From ${r.page}.` +
+          (r.member
+            ? ""
+            : r.smsConsent
+              ? `\n\nText-message consent (A2P proof):\nConsent checkbox: CHECKED\nTimestamp: ${new Date().toISOString()}\nPage: ${r.page}\nIP address: ${r.ip}\nConsent wording shown: "${SMS_CONSENT_TEXT}"`
+              : "\n\nText-message consent: not given (email only)."),
+      );
+    }
+    return { ok: true, going: others + r.party, party: r.party };
+  } catch (err) {
+    console.error("[rsvp] book threw", err);
+    return { ok: false, error: "Couldn't save your RSVP just now. Try again in a minute." };
+  }
+}
+
+/** Cancel one contact's RSVP to one session (members, from the members area). */
+export async function cancelRsvp(r: { room: string; start: Date; email: string }): Promise<{ ok: boolean; going?: number }> {
+  const cfg = askHighLevel();
+  const calendarId = rsvpCalendars()[r.room];
+  if (!cfg || !calendarId) return { ok: false };
+  const contactId = await contactIdByEmail(r.email);
+  if (!contactId) return { ok: true, going: undefined };
+  const s = await session(calendarId, cfg.locationId, r.start.getTime());
+  if (!s) return { ok: false };
+  const mine = s.appts.filter((a) => a.contactId === contactId);
+  for (const a of mine) {
+    const res = await hl(`/calendars/events/appointments/${String(a.id)}`, { method: "PUT", version: "2021-04-15", body: { appointmentStatus: "cancelled", ignoreFreeSlotValidation: true } });
+    if (!res.ok) return { ok: false };
+  }
+  return { ok: true, going: s.seats - mine.reduce((n, a) => n + seatsOf(a), 0) };
+}
+
+async function contactIdByEmail(email: string): Promise<string | null> {
+  const cfg = askHighLevel();
+  if (!cfg || !email) return null;
+  const dup = await hl(`/contacts/search/duplicate?locationId=${encodeURIComponent(cfg.locationId)}&email=${encodeURIComponent(email)}`);
+  const id = (dup.json.contact as Raw | null)?.id;
+  return typeof id === "string" ? id : null;
+}
+
+/** The session keys (room@startMs) a member has RSVP'd to, upcoming only. Fresh, not cached. */
+export async function myRsvps(email: string): Promise<{ key: string; party: number }[]> {
+  const cfg = askHighLevel();
+  const byCal = new Map(Object.entries(rsvpCalendars()).map(([room, id]) => [id, room]));
+  if (!cfg || !byCal.size) return [];
+  const contactId = await contactIdByEmail(email);
+  if (!contactId) return [];
+  const r = await hl(`/contacts/${contactId}/appointments`);
+  if (!r.ok) return [];
+  const now = Date.now();
+  return ((r.json.events as Raw[]) ?? [])
+    .filter((e) => live(e) && byCal.has(String(e.calendarId)))
+    .map((e) => ({ room: byCal.get(String(e.calendarId))!, start: parseHlTime(e.startTime), raw: e }))
+    .filter((e) => e.start && e.start.getTime() > now - 86_400_000)
+    .map((e) => ({ key: rsvpKey(e.room, e.start!.getTime()), party: seatsOf(e.raw) }));
+}
+
+export { RSVP_TAG };

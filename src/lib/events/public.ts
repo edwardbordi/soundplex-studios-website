@@ -4,6 +4,7 @@ import { getAllEvents } from "./events";
 import { kindLabel, type EventItem } from "./schema";
 import { ROOM_NAMES, type EventCard, type CalItem } from "./constants";
 import { getRoomBookings } from "../highlevel/room-calendar";
+import { getRsvpCounts } from "../highlevel/rsvp";
 import { fromRoomBookings } from "../series/to-calendar";
 
 // Server-only. Client widgets import ROOM_NAMES / EventCard from ./constants, never from here.
@@ -27,7 +28,8 @@ export async function getCalendarItems(now = new Date()): Promise<CalItem[]> {
   const from = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
   // Whole days, so every page in a render asks HighLevel the exact same thing (Next shares one answer).
   const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 93).getTime();
-  const out: CalItem[] = fromRoomBookings(await getRoomBookings(new Date(from), new Date(to)));
+  const [bookings, going] = await Promise.all([getRoomBookings(new Date(from), new Date(to)), getRsvpCounts(new Date(from), new Date(to))]);
+  const out: CalItem[] = fromRoomBookings(bookings, undefined, going);
   for (const { frontmatter: fm } of getAllEvents()) {
     const when = eventWhen(fm, { defaultZone: SITE_TIMEZONE });
     const start = when.start.getTime();

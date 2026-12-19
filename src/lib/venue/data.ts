@@ -55,6 +55,8 @@ export interface VenueEvent {
   hostNote?: string;
   /** A made-up sample (never a page, never sent anywhere). */
   sample?: boolean;
+  /** Real RSVPs / tickets (HighLevel productions only): see CalItem.rsvp. */
+  rsvp?: CalItem["rsvp"];
 }
 
 /** Keep in step with content/rooms/*.mdx (name, hero image, capacity). */
@@ -124,6 +126,7 @@ export function fromCalItems(items: CalItem[]): VenueEvent[] {
     ...(e.slug ? { slug: e.slug } : {}),
     ...(e.hostNote ? { hostNote: e.hostNote } : {}),
     ...(e.sample ? { sample: true } : {}),
+    ...(e.rsvp ? { rsvp: e.rsvp } : {}),
   }));
 }
 

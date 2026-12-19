@@ -46,7 +46,7 @@ export function roomCalendars(): Record<string, string> {
   }
 }
 
-async function hl(path: string, init: { method?: "GET" | "POST"; body?: Json; version?: string } = {}): Promise<{ ok: boolean; status: number; json: Json }> {
+export async function hl(path: string, init: { method?: "GET" | "POST" | "PUT"; body?: Json; version?: string } = {}): Promise<{ ok: boolean; status: number; json: Json }> {
   const cfg = askHighLevel();
   if (!cfg) return { ok: false, status: 0, json: {} };
   const res = await fetch(`${BASE}${path}`, {
@@ -66,7 +66,7 @@ async function hl(path: string, init: { method?: "GET" | "POST"; body?: Json; ve
 }
 
 /** Find or create the contact; a contact that already exists keeps its own source. Returns its id. */
-async function upsertContact(c: { firstName: string; lastName?: string; email?: string; phone?: string; source: string }): Promise<string | null> {
+export async function upsertContact(c:{ firstName: string; lastName?: string; email?: string; phone?: string; source: string }): Promise<string | null> {
   const cfg = askHighLevel();
   if (!cfg) return null;
   const q = c.email ? `email=${encodeURIComponent(c.email)}` : `number=${encodeURIComponent(c.phone ?? "")}`;
@@ -88,8 +88,8 @@ async function upsertContact(c: { firstName: string; lastName?: string; email?: 
   return id;
 }
 
-const tag = (id: string, tags: string[]) => hl(`/contacts/${id}/tags`, { body: { tags } });
-const note = (id: string, body: string) => hl(`/contacts/${id}/notes`, { body: { body } });
+export const tag = (id: string, tags: string[]) => hl(`/contacts/${id}/tags`, { body: { tags } });
+export const note = (id: string, body: string) => hl(`/contacts/${id}/notes`, { body: { body } });
 
 export async function textGeorge(t: { firstName: string; phone: string; message: string; page: string; ip: string; at: string }): Promise<boolean> {
   try {

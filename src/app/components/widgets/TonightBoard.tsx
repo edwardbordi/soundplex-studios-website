@@ -264,7 +264,8 @@ export default function TonightBoard({ events, now, title, locked, onOpen, peopl
                   className={`${POP} rounded-[4px] px-5 py-3 text-[14px] font-semibold text-black transition-colors hover:bg-[#e2b34e]`}
                   style={{ background: GOLD }}
                 >
-                  Details{spot.price ? ` · ${spot.price}` : ""}
+                  {/* Real productions RSVP (or buy) in the details sheet. */}
+                  {spot.rsvp?.admission === "rsvp" ? "RSVP · Free" : spot.rsvp?.admission === "ticket" ? `Get a ticket${spot.rsvp.ticketPrice ? ` · ${spot.rsvp.ticketPrice}` : ""}` : `Details${spot.price ? ` · ${spot.price}` : ""}`}
                 </button>
               )}
               {left(spot) !== null && (

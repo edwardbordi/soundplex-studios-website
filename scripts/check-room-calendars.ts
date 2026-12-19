@@ -10,7 +10,8 @@
  * repeating appointment or only the first. Reads only; changes nothing. Prints no secrets.
  */
 import { getRoomBookings } from "../src/lib/highlevel/room-calendar";
-import { roomCalendars } from "../src/lib/highlevel/ask";
+import { askHighLevel, roomCalendars } from "../src/lib/highlevel/ask";
+import { getRsvpCounts, rsvpCalendars } from "../src/lib/highlevel/rsvp";
 import { fromRoomBookings } from "../src/lib/series/to-calendar";
 import { SITE_TIMEZONE } from "../src/lib/site-config";
 
@@ -43,6 +44,27 @@ async function main() {
     console.log("");
   }
   if (bookings[0]) console.log("Fields HighLevel sends on a booking:", Object.keys(bookings[0].raw).join(", "));
+
+  // The RSVP calendars: who's coming, and the headcount the site works out per session.
+  const rsvpCals = rsvpCalendars();
+  const cfg = askHighLevel();
+  if (cfg && Object.keys(rsvpCals).length) {
+    console.log("\n==== RSVPs ====");
+    const counts = await getRsvpCounts(from, to);
+    for (const [room, id] of Object.entries(rsvpCals)) {
+      const res = await fetch(
+        `https://services.leadconnectorhq.com/calendars/events?locationId=${cfg.locationId}&calendarId=${id}&startTime=${from.getTime()}&endTime=${to.getTime()}`,
+        { headers: { Authorization: `Bearer ${cfg.token}`, Version: "2021-04-15", Accept: "application/json" } },
+      );
+      const events = ((await res.json().catch(() => ({}))) as { events?: Record<string, unknown>[] }).events ?? [];
+      console.log(`== RSVPs ${room} (${id}): ${events.length} appointment(s)${res.ok ? "" : ` [HighLevel ${res.status}]`}`);
+      for (const e of events) {
+        const start = new Date(String(e.startTime));
+        console.log(`  ${fmt(start)}  status=${e.appointmentStatus}  title="${e.title}"  description="${e.description ?? ""}"`);
+      }
+    }
+    if (counts?.size) console.log("\nHeadcount per session (what the site shows):", Object.fromEntries(counts));
+  }
 }
 
 main().catch((e) => {
