@@ -117,9 +117,9 @@ const H2 = "font-[family-name:var(--font-poppins)] text-4xl font-semibold leadin
  * vendor/scrub-engine. It needs the next section to carry `sw-after relative z-30` (the engine
  * pulls it up over the last frame), which the "Three ways in" section gets when hero is C.
  */
-export default function HomeView({ hero = "fill", night }: { hero?: "fill" | "scroll" | "flythrough"; night?: string }) {
+export default async function HomeView({ hero = "fill", night }: { hero?: "fill" | "scroll" | "flythrough"; night?: string }) {
   const wall = getWall();
-  const items = getCalendarItems();
+  const items = await getCalendarItems();
   const posts = getAllPosts()
     .slice()
     .sort((a, b) => b.frontmatter.publishedAt.getTime() - a.frontmatter.publishedAt.getTime())

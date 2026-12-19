@@ -3,6 +3,8 @@ import { SITE_TIMEZONE } from "../site-config";
 import { getAllEvents } from "./events";
 import { kindLabel, type EventItem } from "./schema";
 import { ROOM_NAMES, type EventCard, type CalItem } from "./constants";
+import { getRoomBookings } from "../highlevel/room-calendar";
+import { fromRoomBookings } from "../series/to-calendar";
 
 // Server-only. Client widgets import ROOM_NAMES / EventCard from ./constants, never from here.
 export { ROOM_NAMES, type EventCard };
@@ -20,11 +22,12 @@ export function getPublicEvents(): EventItem[] {
  * no title, no host, nothing else. Members-only items keep their details (the page shows a lock
  * until a member logs in; the members-area wave tightens this to server-side).
  */
-export function getCalendarItems(now = new Date()): CalItem[] {
+export async function getCalendarItems(now = new Date()): Promise<CalItem[]> {
   // From the 1st of last month — the calendar shows this whole month (and last) filled in.
   const from = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
-  const to = now.getTime() + 92 * 86_400_000;
-  const out: CalItem[] = [];
+  // Whole days, so every page in a render asks HighLevel the exact same thing (Next shares one answer).
+  const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 93).getTime();
+  const out: CalItem[] = fromRoomBookings(await getRoomBookings(new Date(from), new Date(to)));
   for (const { frontmatter: fm } of getAllEvents()) {
     const when = eventWhen(fm, { defaultZone: SITE_TIMEZONE });
     const start = when.start.getTime();

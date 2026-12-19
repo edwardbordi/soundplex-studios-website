@@ -37,9 +37,11 @@ export const PREVIEW_CHROME = false; // off since 2026-11-19: the Black Friday e
  * (src/lib/events/samples.ts) so the board, the calendar and the room timeline have something
  * on while George's real calendar is still to come. Samples never get pages, never go in the
  * sitemap or to Google, and a small note on the page says they're samples.
- * WHEN THE REAL EVENTS ARE IN: set this to false (and you can delete samples.ts).
+ * They switch OFF by themselves once the rooms' HighLevel calendars are connected
+ * (ROOM_CALENDAR_IDS set, Ed 2026-12-18): from then on the calendar is George's real bookings.
+ * Server-only value: pass it to widgets as a prop, never read it in a client component.
  */
-export const SHOW_SAMPLE_EVENTS = true;
+export const SHOW_SAMPLE_EVENTS = !process.env.ROOM_CALENDAR_IDS;
 
 /**
  * The walkthrough video: whoever built the site explaining what this preview is
