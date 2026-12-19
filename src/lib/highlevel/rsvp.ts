@@ -16,7 +16,8 @@ import { CANCELLED, getJson, parseHlTime, slices } from "./room-calendar";
  * room calendars: those hold the productions; these hold the people coming).
  *
  * ⚠ A HighLevel appointment holds ONE contact, so the party size lives in the TITLE:
- *   "Kind Kamera — Jane Doe (party of 3)"; no suffix when someone comes alone.
+ *   "Kind Kamera (party of 3)"; no suffix when someone comes alone (always, since one person = one
+ *   RSVP). The title is the production's name so HighLevel messages can use {{appointment.title}}.
  * We write both ends of that string (bookRsvp and PARTY_OF below). Change one, change both.
  * An unparseable title counts as 1, so a drift under-counts rather than turning people away.
  *
@@ -94,7 +95,7 @@ async function calendarOwner(calendarId: string): Promise<string | null> {
 }
 
 export type RsvpResult =
-  | { ok: true; going: number; party: number }
+  | { ok: true; going: number; party: number; appointmentId?: string }
   | { ok: false; full?: boolean; left?: number; error: string };
 
 /**
@@ -137,13 +138,14 @@ export async function bookRsvp(r: {
 
     const owner = await calendarOwner(calendarId);
     if (!owner) return { ok: false, error: "RSVPs aren't set up for this room yet." };
-    const name = [r.person.firstName, r.person.lastName].filter(Boolean).join(" ");
     const body = {
       calendarId,
       locationId: cfg.locationId,
       contactId,
       assignedUserId: owner,
-      title: `${r.production.title} — ${name}${r.party > 1 ? ` (party of ${r.party})` : ""}`,
+      // Just the production's name, so HighLevel messages can say {{appointment.title}} ("Kind Kamera")
+      // (Ed, 2026-12-19). Who it is is the appointment's contact; the party size is in the description.
+      title: `${r.production.title}${r.party > 1 ? ` (party of ${r.party})` : ""}`,
       description: `${r.production.title}. Party of ${r.party}.${r.member ? " Member." : ""}`,
       startTime: r.start.toISOString(),
       endTime: r.end.toISOString(),
@@ -172,7 +174,9 @@ export async function bookRsvp(r: {
               : "\n\nText-message consent: not given (email only)."),
       );
     }
-    return { ok: true, going: others + r.party, party: r.party };
+    const created = (res.json.id ?? (res.json.appointment as Raw | undefined)?.id ?? (res.json.event as Raw | undefined)?.id) as unknown;
+    const appointmentId = existing ? String(existing.id) : typeof created === "string" ? created : undefined;
+    return { ok: true, going: others + r.party, party: r.party, ...(appointmentId ? { appointmentId } : {}) };
   } catch (err) {
     console.error("[rsvp] book threw", err);
     return { ok: false, error: "Couldn't save your RSVP just now. Try again in a minute." };
@@ -219,6 +223,30 @@ export async function myRsvps(email: string): Promise<{ key: string; party: numb
     .map((e) => ({ room: byCal.get(String(e.calendarId))!, start: parseHlTime(e.startTime), raw: e }))
     .filter((e) => e.start && e.start.getTime() > now - 86_400_000)
     .map((e) => ({ key: rsvpKey(e.room, e.start!.getTime()), party: seatsOf(e.raw) }));
+}
+
+/**
+ * Which of these RSVP appointments are still on (not cancelled), for a VISITOR's browser, which
+ * remembers the appointment id it booked (Ed, 2026-12-19: cancelled from the email's link, the
+ * page still said "You're going"). Only appointments on the RSVP calendars count. Ids are
+ * HighLevel's unguessable ones and nothing about the person is returned, just yes/no per id.
+ */
+export async function liveRsvps(ids: string[]): Promise<string[]> {
+  // (one call per id; a browser holds a handful at most, and the route caps it at 20)
+  const cfg = askHighLevel();
+  const cals = new Set(Object.values(rsvpCalendars()));
+  if (!cfg || !cals.size) return ids; // can't check: don't take anyone's "going" away
+  const out: string[] = [];
+  await Promise.all(
+    ids.map(async (id) => {
+      const r = await hl(`/calendars/events/appointments/${encodeURIComponent(id)}`, { version: "2021-04-15" });
+      if (r.status === 404) return; // deleted
+      if (!r.ok) return void out.push(id); // unknown: keep
+      const a = ((r.json.appointment ?? r.json.event ?? r.json) as Raw) ?? {};
+      if (cals.has(String(a.calendarId)) && live(a)) out.push(id);
+    }),
+  );
+  return out;
 }
 
 export { RSVP_TAG };
