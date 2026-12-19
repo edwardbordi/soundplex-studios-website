@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { MEMBER_DISCOUNT, ROOMS, catOf, headcount, ics, money, priceNum, roomOf, teaserFor, ticketPrice, ticketsLeft, type VenueEvent } from "../../../lib/venue/data";
+import { MEMBER_DISCOUNT, ROOMS, catOf, headcount, ics, money, priceNum, roomOf, roomsName, teaserFor, ticketPrice, ticketsLeft, type VenueEvent } from "../../../lib/venue/data";
 import { bookRoom, buyTickets, setSession, useVenueSession } from "../../../lib/venue/session";
 import Check from "./Check";
 import ForwardArrow from "../ForwardArrow";
@@ -233,7 +233,7 @@ export default function TonightBoard({ events, now, title, locked, onOpen, peopl
           <div className="flex flex-col p-5 sm:p-7">
             <p className="flex items-center gap-2 text-[12.5px] text-white/60">
               <span className="h-2 w-2 rounded-full" style={{ background: catOf(spot.category).color }} />
-              {catOf(spot.category).name} · {roomOf(spot.room).name}
+              {catOf(spot.category).name} · {roomsName(spot)}
             </p>
             <h3 className={`${POP} mt-2 text-3xl font-semibold leading-tight tracking-tight`}>{spot.title}</h3>
             <p className="mt-1.5 text-[15px] font-medium" style={{ color: GOLD }}>
@@ -531,14 +531,14 @@ function WatchSheet({ e, now, price, onClose, onTickets }: { e: VenueEvent; now:
           <SoundVideo src={t.clip} poster={t.poster} />
           <span className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-[4px] bg-black/70 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: GOLD }}>
             {isLive && <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: GOLD }} />}
-            {isLive ? `Live · ${roomOf(e.room).name}` : "Sneak peek"}
+            {isLive ? `Live · ${roomsName(e)}` : "Sneak peek"}
           </span>
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className={`${POP} text-xl font-semibold`}>{e.title}</p>
             <p className="text-[13.5px] text-white/60">
-              {isLive ? `On now in ${roomOf(e.room).name}, until ${time(e.end)}` : `${when(e, now)} · ${roomOf(e.room).name}`}
+              {isLive ? `On now in ${roomsName(e)}, until ${time(e.end)}` : `${when(e, now)} · ${roomsName(e)}`}
             </p>
           </div>
           <div className="flex gap-2">
@@ -597,7 +597,7 @@ function TicketSheet({
           <p className="text-[12.5px] uppercase tracking-[0.14em] text-white/50">Tickets</p>
           <h3 className={`${POP} mt-1 text-2xl font-semibold`}>{e.title}</h3>
           <p className="mt-1 text-[14px] text-white/65">
-            {when(e, now)} · {roomOf(e.room).name}
+            {when(e, now)} · {roomsName(e)}
           </p>
           <div className="mt-5 flex items-center justify-between rounded-[6px] border border-white/10 p-3.5">
             <span className="text-[14px]">
@@ -653,7 +653,7 @@ function TicketSheet({
             </p>
             <p className={`${POP} mt-2 text-xl font-semibold`}>{e.title}</p>
             <p className="mt-1 text-[14px] text-white/70">
-              {when(e, now)} · {roomOf(e.room).name}
+              {when(e, now)} · {roomsName(e)}
             </p>
             <p className="mt-4 font-mono text-[13px] tracking-[0.2em] text-white/60">{code}</p>
           </div>

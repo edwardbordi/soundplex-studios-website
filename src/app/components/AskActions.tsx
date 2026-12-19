@@ -6,6 +6,7 @@ import ForwardArrow from "./ForwardArrow";
 import { formatPhone } from "../../lib/phone";
 import { SITE_TIMEZONE } from "../../lib/site-config";
 import { HOURS } from "../../lib/events/constants";
+import { loadMyBookings } from "../../lib/members/bookings";
 import { SMS_CONSENT_LEAD } from "../../lib/sms-consent";
 
 /**
@@ -336,6 +337,7 @@ export function RoomBookFlow({
       const d = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; taken?: boolean };
       if (d.ok) {
         pushDataLayerEvent("ask_room_booked", { page: path, room });
+        void loadMyBookings(true); // so "Your booking" / "My bookings" pick it up without a reload
         // Member bookings are paid at the member rate; George invoices them (Ed, 2026-12-19).
         onDone(`Reserved: ${roomName}, ${whenLabel(slot)} to ${endLabel} (${hours} hours). Your confirmation is on its way by email, and George will send the invoice at the member rate.`);
         return;

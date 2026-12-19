@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { CalendarView as MonthWeekDay, RoomsView, type CalMode } from "../../../components/widgets/WhatsOn";
 import type { CalItem } from "../../../../lib/events/constants";
-import { CATEGORIES, ROOMS, catOf, roomOf, type VenueEvent } from "../../../../lib/venue/data";
+import { CATEGORIES, ROOMS, catOf, roomOf, roomsName, type VenueEvent } from "../../../../lib/venue/data";
 import FilterPanel, { ActiveFilters, filterCount, toggleIn, type FilterSel } from "../FilterPanel";
 import { EventRow } from "../NowView";
 import { Em, PANEL, PageHead, eventTitle, fmtDay, rsvpIdOf, useEvents, useNow, useRsvps } from "../shared"; // rsvpIdOf: real productions RSVP by session key
@@ -14,7 +14,8 @@ import { Em, PANEL, PageHead, eventTitle, fmtDay, rsvpIdOf, useEvents, useNow, u
  * month) and Rooms (every room side by side). Calendar and Rooms are Studio Productions' own
  * (components/widgets/WhatsOn), with .mx-cal re-colouring them for the light theme (globals.css).
  */
-type Filter = "all" | "members" | "going";
+/** mine = "My bookings": rooms this member booked (lib/members/bookings.ts). */
+type Filter = "all" | "members" | "going" | "mine";
 type View = "list" | "calendar" | "rooms";
 const DAYS_AHEAD = 42;
 
@@ -43,10 +44,12 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
   const ahead = events.filter((e) => e.end > now && e.start.getTime() < until && !e.ambient);
   const needle = q.trim().toLowerCase();
   const matches = (e: VenueEvent) =>
-    !needle || [eventTitle(e), roomOf(e.room).name, catOf(e.category).name, e.visibility === "private" ? "" : e.blurb].join(" ").toLowerCase().includes(needle);
+    !needle || [eventTitle(e), roomsName(e), catOf(e.category).name, e.visibility === "private" ? "" : e.blurb].join(" ").toLowerCase().includes(needle);
   // "Going" is every upcoming RSVP, however far out (Ed, 2026-12-19: Feb 9 was past the six weeks, so it read 0).
   const goingAll = events.filter((e) => e.end > now && !e.ambient && rsvps.includes(rsvpIdOf(e)));
-  const base = (filter === "going" ? goingAll : ahead.filter((e) => (filter === "members" ? e.visibility === "members" : true))).filter(matches);
+  // "My bookings": the rooms this member booked, however far out (Ed, 2026-12-19).
+  const mineAll = events.filter((e) => e.end > now && e.mine);
+  const base = (filter === "going" ? goingAll : filter === "mine" ? mineAll : ahead.filter((e) => (filter === "members" ? e.visibility === "members" : true))).filter(matches);
 
   // Filters (Ed, 2026-10-31): kind of event, room, when.
   const today = new Date(now);
@@ -71,11 +74,14 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
   };
   const shown = base.filter((e) => passes(e, flt));
   // Calendar and Rooms show past days too (paging back), with the same tab, search and filters.
-  const forViews = events
-    .filter((e) => !e.ambient)
-    .filter((e) => (filter === "members" ? e.visibility === "members" : filter === "going" ? rsvps.includes(rsvpIdOf(e)) : true))
-    .filter(matches)
-    .filter((e) => passes(e, flt));
+  const pick = (list: VenueEvent[]) =>
+    list
+      .filter((e) => (filter === "members" ? e.visibility === "members" : filter === "going" ? rsvps.includes(rsvpIdOf(e)) : filter === "mine" ? Boolean(e.mine) : true))
+      .filter(matches)
+      .filter((e) => passes(e, flt));
+  const forViews = pick(events.filter((e) => !e.ambient));
+  // The Rooms view also shows a two-room production in its second room (Ed, 2026-12-19).
+  const forRooms = pick(events.filter((e) => !e.ambient || e.twinOf));
   const open = (e: VenueEvent) => {
     setOpened(e);
     requestAnimationFrame(() => openedRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
@@ -106,6 +112,7 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
     ["all", "Everything", ahead.length],
     ["members", "Members only", ahead.filter((e) => e.visibility === "members").length],
     ["going", "Going", goingAll.length],
+    ["mine", "My bookings", mineAll.length],
   ];
 
   return (
@@ -232,12 +239,12 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
       )}
       {view === "rooms" && (
         <div className="mx-cal">
-          <RoomsView events={forViews} now={now} offset={roomsOffset} setOffset={setRoomsOffset} title={eventTitle} locked={() => false} onOpen={open} />
+          <RoomsView events={forRooms} now={now} offset={roomsOffset} setOffset={setRoomsOffset} title={eventTitle} locked={() => false} onOpen={open} />
         </div>
       )}
 
       {view !== "list" ? null : days.length === 0 ? (
-        <div className={`${PANEL} p-8 text-center text-(--mx-muted)`}>{needle || filtering ? "No events match. Try fewer filters or a different search." : filter === "going" ? "You haven’t RSVP’d to anything yet." : "Nothing here yet."}</div>
+        <div className={`${PANEL} p-8 text-center text-(--mx-muted)`}>{needle || filtering ? "No events match. Try fewer filters or a different search." : filter === "going" ? "You haven’t RSVP’d to anything yet." : filter === "mine" ? "No room bookings yet. Book a room from Ask → + → Book a room." : "Nothing here yet."}</div>
       ) : (
         <div className="space-y-6">
           {days.map((d) => (

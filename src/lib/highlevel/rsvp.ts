@@ -2,7 +2,7 @@ import "server-only";
 import { rsvpKey } from "../events/constants";
 import { SITE_TIMEZONE } from "../site-config";
 import { SMS_CONSENT_TEXT } from "../sms-consent";
-import { askHighLevel, hl, note, tag, upsertContact } from "./ask";
+import { askHighLevel, hl, note, roomCalendars, tag, upsertContact } from "./ask";
 import { CANCELLED, getJson, parseHlTime, slices } from "./room-calendar";
 
 /**
@@ -198,6 +198,26 @@ export async function cancelRsvp(r: { room: string; start: Date; email: string }
     if (!res.ok) return { ok: false };
   }
   return { ok: true, going: s.seats - mine.reduce((n, a) => n + seatsOf(a), 0) };
+}
+
+/**
+ * A member's own room bookings (the rooms' HighLevel calendars, under their contact), upcoming,
+ * so the members area can show "Your booking · SoundLounge" where everyone else sees "Private
+ * booking" (Ed, 2026-12-19). Ids match the calendar items' (hl-<appointment>-<startMs>).
+ */
+export async function myRoomBookings(email: string): Promise<{ id: string; room: string; start: number; end: number }[]> {
+  const byCal = new Map(Object.entries(roomCalendars()).map(([room, id]) => [id, room]));
+  if (!byCal.size) return [];
+  const contactId = await contactIdByEmail(email);
+  if (!contactId) return [];
+  const r = await hl(`/contacts/${contactId}/appointments`);
+  if (!r.ok) return [];
+  const now = Date.now();
+  return ((r.json.events as Raw[]) ?? [])
+    .filter((e) => live(e) && byCal.has(String(e.calendarId)))
+    .map((e) => ({ e, start: parseHlTime(e.startTime), end: parseHlTime(e.endTime) }))
+    .filter((x): x is { e: Raw; start: Date; end: Date } => Boolean(x.start && x.end && x.end.getTime() > now - 86_400_000))
+    .map(({ e, start, end }) => ({ id: `hl-${String(e.id)}-${start.getTime()}`, room: byCal.get(String(e.calendarId))!, start: start.getTime(), end: end.getTime() }));
 }
 
 async function contactIdByEmail(email: string): Promise<string | null> {
