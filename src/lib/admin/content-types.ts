@@ -98,7 +98,10 @@ export const series = defineContentType({
   body: null,
   images: ["heroImage"],
   order: ["title", "slug", "ready", "visibility", "kind", "summary", "producer", "hostNote", "heroImage", "heroImageAlt"],
-  groups: [{ label: "Internal (never on the site)", fields: ["host", "notes", "alsoMatches"] }],
+  groups: [
+    { label: "RSVPs & tickets", fields: ["admission", "capacity", "ticketUrl", "ticketPrice"] },
+    { label: "Internal (never on the site)", fields: ["host", "notes", "alsoMatches"] },
+  ],
 });
 
 export const contentTypes = { posts, events, series, rooms, members } as const;

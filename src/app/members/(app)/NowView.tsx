@@ -6,7 +6,8 @@ import type { CalItem } from "../../../lib/events/constants";
 import { MEMBERS, ROOMS, catOf, roomOf, type VenueEvent } from "../../../lib/venue/data";
 import { setSession, useVenueSession } from "../../../lib/venue/session";
 import { Avatar } from "./MemberShell";
-import { EYEBROW, Em, PANEL, PageHead, eventTitle, fmtDay, fmtRange, isLive, toggleRsvp, useEvents, useNow, useRsvps } from "./shared";
+import { useState } from "react";
+import { EYEBROW, Em, PANEL, PageHead, eventTitle, fmtDay, fmtRange, isLive, rsvpIdOf, toggleRsvp, useEvents, useGoing, useNow, useRsvps } from "./shared";
 
 /**
  * Now (Ed, 2026-10-29): the members' home. One tap to check in (or move rooms, or say you're on
@@ -149,7 +150,7 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
           </div>
           <ul className="mt-3 divide-y divide-(--mx-line)">
             {upcoming.map((e) => (
-              <EventRow key={e.id} e={e} now={now} going={rsvps.includes(e.id)} />
+              <EventRow key={e.id} e={e} now={now} going={rsvps.includes(rsvpIdOf(e))} />
             ))}
             {!upcoming.length && <li className="py-6 text-[14px] text-(--mx-muted)">Nothing on the calendar yet.</li>}
           </ul>
@@ -162,6 +163,11 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
 export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: boolean }) {
   const live = isLive(e, now);
   const cat = catOf(e.category);
+  const count = useGoing(e);
+  const full = e.rsvp !== undefined && count !== undefined && count >= e.rsvp.capacity;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
   return (
     <li className="flex items-center gap-4 py-3.5">
       <div className="w-[4.5rem] shrink-0 text-center">
@@ -180,20 +186,63 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
           </span>
           <span>· {roomOf(e.room).name}</span>
           {e.visibility === "members" && <span className="text-(--mx-gold-text)">· Members</span>}
+          {count !== undefined && count > 0 && <span>· {count} going</span>}
         </p>
+        {error && <p className="mt-1 text-[12.5px] text-[#e5484d]" role="alert">{error}</p>}
       </div>
       {e.visibility === "private" ? (
         <span className="shrink-0 text-[12.5px] text-(--mx-faint)">Room booked</span>
-      ) : (
-      <button
-        type="button"
-        onClick={() => toggleRsvp(e.id, e.end)}
-        aria-pressed={going}
-        className={`shrink-0 rounded-[4px] border px-3 py-1.5 text-[13px] font-medium transition-colors ${going ? "border-(--mx-ok) bg-[#4cc773]/12 text-(--mx-ok)" : "border-(--mx-line-strong) text-(--mx-soft) hover:border-(--mx-gold) hover:text-(--mx-text)"}`}
-      >
-        {going ? "Going ✓" : "RSVP"}
-      </button>
-      )}
+      ) : e.rsvp?.admission === "ticket" ? (
+        e.rsvp.ticketUrl ? (
+          <a
+            href={e.rsvp.ticketUrl}
+            target="_blank"
+            rel="noopener"
+            className="shrink-0 rounded-[4px] border border-(--mx-gold) px-3 py-1.5 text-[13px] font-medium text-(--mx-text) hover:bg-(--mx-hover)"
+          >
+            Ticket{e.rsvp.ticketPrice ? ` · ${e.rsvp.ticketPrice}` : ""}
+          </a>
+        ) : null
+      ) : e.sample || e.rsvp ? (
+        full && !going ? (
+          <span className="shrink-0 text-[12.5px] text-(--mx-faint)">Full</span>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              // Cancelling takes two taps, so a stray tap on a phone doesn't drop the RSVP.
+              if (going && e.rsvp && !confirming) {
+                setConfirming(true);
+                window.setTimeout(() => setConfirming(false), 4000);
+                return;
+              }
+              setConfirming(false);
+              setBusy(true);
+              setError("");
+              const r = await toggleRsvp(e);
+              setBusy(false);
+              if (!r.ok) setError(r.error);
+            }}
+            aria-pressed={going}
+            aria-label={going ? "Going. Tap to cancel your RSVP" : "RSVP"}
+            title={going ? "Tap to cancel your RSVP" : undefined}
+            className={`group shrink-0 rounded-[4px] border px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-60 ${going ? "border-(--mx-ok) bg-[#4cc773]/12 text-(--mx-ok) hover:border-[#e5484d] hover:bg-[#e5484d]/10 hover:text-[#e5484d]" : "border-(--mx-line-strong) text-(--mx-soft) hover:border-(--mx-gold) hover:text-(--mx-text)"}`}
+          >
+            {/* Going: hovering (or focusing) shows what a tap does (Ed, 2026-12-19: "no Can't make it"). */}
+            {going && confirming ? (
+              "Tap again to cancel"
+            ) : going ? (
+              <>
+                <span className="group-hover:hidden group-focus-visible:hidden">Going ✓</span>
+                <span className="hidden group-hover:inline group-focus-visible:inline">Can&apos;t make it</span>
+              </>
+            ) : (
+              "RSVP"
+            )}
+          </button>
+        )
+      ) : null}
     </li>
   );
 }

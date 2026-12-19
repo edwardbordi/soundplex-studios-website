@@ -54,13 +54,21 @@ export function parseHlTime(v: unknown, zone = SITE_TIMEZONE): Date | null {
   return new Date(guess + (utc.getTime() - local.getTime()));
 }
 
-const CANCELLED = new Set(["cancelled", "canceled", "invalid", "deleted"]);
+export const CANCELLED = new Set(["cancelled", "canceled", "invalid", "deleted"]);
 
-async function getJson(path: string, token: string): Promise<Raw | null> {
+/** [from, to) in slices HighLevel's event list is happy with. */
+export function slices(from: Date, to: Date): [number, number][] {
+  const out: [number, number][] = [];
+  for (let t = from.getTime(); t < to.getTime(); t += SLICE) out.push([t, Math.min(t + SLICE, to.getTime())]);
+  return out;
+}
+
+/** A cached HighLevel GET (60 s, tagged so a write can expire it). Null on any failure. */
+export async function getJson(path: string, token: string, tag = "room-calendars"): Promise<Raw | null> {
   try {
     const res = await fetch(`${BASE}${path}`, {
       headers: { Authorization: `Bearer ${token}`, Version: VERSION, Accept: "application/json" },
-      next: { revalidate: ROOM_CALENDAR_REVALIDATE, tags: ["room-calendars"] },
+      next: { revalidate: ROOM_CALENDAR_REVALIDATE, tags: [tag] },
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
@@ -102,11 +110,8 @@ export async function getRoomBookings(from: Date, to: Date): Promise<RoomBooking
   const rooms = Object.entries(roomCalendars());
   if (!cfg || rooms.length === 0) return [];
 
-  const slices: [number, number][] = [];
-  for (let t = from.getTime(); t < to.getTime(); t += SLICE) slices.push([t, Math.min(t + SLICE, to.getTime())]);
-
   const jobs = rooms.flatMap(([room, calendarId]) =>
-    slices.flatMap(([a, b]) => {
+    slices(from, to).flatMap(([a, b]) => {
       const q = `locationId=${encodeURIComponent(cfg.locationId)}&calendarId=${encodeURIComponent(calendarId)}&startTime=${a}&endTime=${b}`;
       return [
         getJson(`/calendars/events?${q}`, cfg.token).then((j) => ((j?.events as Raw[]) ?? []).map((r) => toBooking(r, room, calendarId, "appointment"))),

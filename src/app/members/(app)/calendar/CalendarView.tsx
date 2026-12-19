@@ -6,7 +6,7 @@ import type { CalItem } from "../../../../lib/events/constants";
 import { CATEGORIES, ROOMS, catOf, roomOf, type VenueEvent } from "../../../../lib/venue/data";
 import FilterPanel, { ActiveFilters, filterCount, toggleIn, type FilterSel } from "../FilterPanel";
 import { EventRow } from "../NowView";
-import { Em, PANEL, PageHead, eventTitle, fmtDay, useEvents, useNow, useRsvps } from "../shared";
+import { Em, PANEL, PageHead, eventTitle, fmtDay, rsvpIdOf, useEvents, useNow, useRsvps } from "../shared"; // rsvpIdOf: real productions RSVP by session key
 
 /**
  * Calendar (members): the next six weeks. Filters: everything, members-only, going. Three views,
@@ -44,7 +44,9 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
   const needle = q.trim().toLowerCase();
   const matches = (e: VenueEvent) =>
     !needle || [eventTitle(e), roomOf(e.room).name, catOf(e.category).name, e.visibility === "private" ? "" : e.blurb].join(" ").toLowerCase().includes(needle);
-  const base = ahead.filter((e) => (filter === "members" ? e.visibility === "members" : filter === "going" ? rsvps.includes(e.id) : true)).filter(matches);
+  // "Going" is every upcoming RSVP, however far out (Ed, 2026-12-19: Feb 9 was past the six weeks, so it read 0).
+  const goingAll = events.filter((e) => e.end > now && !e.ambient && rsvps.includes(rsvpIdOf(e)));
+  const base = (filter === "going" ? goingAll : ahead.filter((e) => (filter === "members" ? e.visibility === "members" : true))).filter(matches);
 
   // Filters (Ed, 2026-10-31): kind of event, room, when.
   const today = new Date(now);
@@ -71,7 +73,7 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
   // Calendar and Rooms show past days too (paging back), with the same tab, search and filters.
   const forViews = events
     .filter((e) => !e.ambient)
-    .filter((e) => (filter === "members" ? e.visibility === "members" : filter === "going" ? rsvps.includes(e.id) : true))
+    .filter((e) => (filter === "members" ? e.visibility === "members" : filter === "going" ? rsvps.includes(rsvpIdOf(e)) : true))
     .filter(matches)
     .filter((e) => passes(e, flt));
   const open = (e: VenueEvent) => {
@@ -103,7 +105,7 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
   const tabs: [Filter, string, number][] = [
     ["all", "Everything", ahead.length],
     ["members", "Members only", ahead.filter((e) => e.visibility === "members").length],
-    ["going", "Going", ahead.filter((e) => rsvps.includes(e.id)).length],
+    ["going", "Going", goingAll.length],
   ];
 
   return (
@@ -203,7 +205,7 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
             </button>
           </div>
           <ul>
-            <EventRow e={opened} now={now} going={rsvps.includes(opened.id)} />
+            <EventRow e={opened} now={now} going={rsvps.includes(rsvpIdOf(opened))} />
           </ul>
           {opened.visibility !== "private" && opened.blurb && <p className="pb-4 text-[14px] text-(--mx-muted)">{opened.blurb}</p>}
         </div>
@@ -243,7 +245,7 @@ export default function CalendarView({ items, showSamples }: { items: CalItem[];
               <h2 className="border-b border-(--mx-line) py-3 text-[13px] uppercase tracking-[0.16em] text-(--mx-gold-text)">{fmtDay(d.date, now)}</h2>
               <ul className="divide-y divide-(--mx-line)">
                 {d.list.map((e) => (
-                  <EventRow key={e.id} e={e} now={now} going={rsvps.includes(e.id)} />
+                  <EventRow key={e.id} e={e} now={now} going={rsvps.includes(rsvpIdOf(e))} />
                 ))}
               </ul>
             </section>

@@ -33,6 +33,22 @@ export const seriesFrontmatterSchema = z
     }),
     kind: z.enum([...EVENT_KINDS, "other"]).default("workshop").meta({ label: "Kind" }),
     summary: z.string().trim().max(400).optional().meta({ label: "Description", help: "One or two sentences for the site." }),
+    /**
+     * How people get in (Ed, 2026-12-19). rsvp: the site's free RSVP (members one tap, visitors a
+     * short form) → an appointment on the room's RSVP calendar in HighLevel. ticket: a "Buy ticket"
+     * button to ticketUrl (a HighLevel order form or paid booking that lands on the same RSVP
+     * calendar). none: no sign-up, just come.
+     */
+    admission: z.enum(["rsvp", "ticket", "none"]).default("rsvp").meta({
+      label: "How people get in",
+      help: "RSVP: free, they sign up on the site. Ticket: a Buy button to the payment page below. None: no sign-up.",
+    }),
+    ticketUrl: z.string().url().optional().meta({ label: "Ticket page (URL)", help: "Only for Ticket: the HighLevel order form or paid booking link." }),
+    ticketPrice: z.string().trim().max(40).optional().meta({ label: "Ticket price", placeholder: "$15" }),
+    capacity: z.number().int().min(1).max(500).optional().meta({
+      label: "How many people",
+      help: "RSVPs stop at this many. Empty: the room's own capacity.",
+    }),
     producer: z.string().trim().max(80).optional().meta({ label: "Presented by", help: "Shown publicly. Leave empty to keep the host private." }),
     hostNote: z.string().trim().max(240).optional().meta({ label: "A note for someone coming alone" }),
     heroImage: z.string().optional().meta({ label: "Photo" }),

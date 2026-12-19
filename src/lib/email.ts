@@ -100,9 +100,17 @@ function editDistance(a: string, b: string): number {
 export function suggestDomain(domain: string): string | null {
   if (COMMON_MAIL_DOMAINS.includes(domain)) return null;
   for (const known of COMMON_MAIL_DOMAINS) {
-    if (editDistance(domain, known) === 1) return known;
+    if (editDistance(domain, known) === 1 || swappedOnce(domain, known)) return known;
   }
   return null;
+}
+
+/** Two neighbouring letters swapped ("gmial" for "gmail"): one slip, though plain edit distance counts it as two (Ed, 2026-12-19). */
+function swappedOnce(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  const diff: number[] = [];
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff.push(i);
+  return diff.length === 2 && diff[1] === diff[0] + 1 && a[diff[0]] === b[diff[1]] && a[diff[1]] === b[diff[0]];
 }
 
 export type EmailCheck =
