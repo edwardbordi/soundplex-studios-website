@@ -20,7 +20,8 @@ const KEY = "sp-member-rsvps";
 const EVENT = "sp-member-rsvps";
 const KEEP_AFTER_END_MS = 24 * 60 * 60 * 1000;
 
-type Rsvp = { id: string; end?: number; party?: number; real?: boolean };
+/** appt: the HighLevel appointment a visitor booked from this browser (so it can be re-checked). */
+type Rsvp = { id: string; end?: number; party?: number; real?: boolean; appt?: string };
 type Rsvpable = { id: string; end: Date; rsvp?: { key: string; admission: string; going?: number } };
 
 let cache: Rsvp[] | null = null;
@@ -46,7 +47,7 @@ function read(): Rsvp[] {
       typeof x === "string"
         ? { id: x, end: endFromId(x) }
         : x && typeof x.id === "string"
-          ? { id: x.id, end: typeof x.end === "number" ? x.end : undefined, party: typeof x.party === "number" ? x.party : undefined, real: x.real === true }
+          ? { id: x.id, end: typeof x.end === "number" ? x.end : undefined, party: typeof x.party === "number" ? x.party : undefined, real: x.real === true, appt: typeof x.appt === "string" ? x.appt : undefined }
           : null,
     )
     .filter((x): x is Rsvp => x !== null)
@@ -104,15 +105,28 @@ export function useGoing(e: { rsvp?: { key: string; going?: number } }): number 
 }
 
 let loaded: Promise<void> | null = null;
-/** A signed-in member's RSVPs from HighLevel (once per page load). Visitors: nothing changes. */
+/**
+ * Bring this browser's RSVPs in line with HighLevel (once per page load). A signed-in member:
+ * their list from the server. A visitor: each real RSVP they made here is re-checked by its
+ * appointment id, so one cancelled from the email's link stops saying "You're going"
+ * (Ed, 2026-12-19). One from before ids were kept can't be checked, so it's dropped.
+ */
 export function loadServerRsvps(): Promise<void> {
-  loaded ??= fetch("/api/rsvp", { cache: "no-store" })
+  const mine = read().filter((x) => x.id.includes("@"));
+  const check = mine.map((x) => x.appt).filter((x): x is string => Boolean(x));
+  loaded ??= fetch(`/api/rsvp${check.length ? `?check=${check.join(",")}` : ""}`, { cache: "no-store" })
     .then((r) => r.json())
-    .then((j: { member?: boolean; rsvps?: { key: string; party: number }[] }) => {
-      if (!j.member) return;
-      const server = (j.rsvps ?? []).map((r): Rsvp => ({ id: r.key, end: endFromId(r.key), party: r.party, real: true }));
-      // The server is the record for real sessions; samples stay as they were.
-      write([...read().filter((x) => !x.id.includes("@")), ...server]);
+    .then((j: { member?: boolean; rsvps?: { key: string; party: number }[]; live?: string[] }) => {
+      const samples = read().filter((x) => !x.id.includes("@"));
+      if (j.member) {
+        const server = (j.rsvps ?? []).map((r): Rsvp => ({ id: r.key, end: endFromId(r.key), party: r.party, real: true }));
+        // The server is the record for real sessions; samples stay as they were.
+        write([...samples, ...server]);
+        return;
+      }
+      const live = new Set(j.live ?? []);
+      const kept = read().filter((x) => !x.id.includes("@") || (x.appt && live.has(x.appt)));
+      if (kept.length !== read().length) write(kept);
     })
     .catch(() => {});
   return loaded;
@@ -145,11 +159,13 @@ export async function toggleRsvp(e: Rsvpable, opts: { party?: number; person?: R
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(going ? { key: id } : { key: id, party, page: location.pathname, ...(opts.person ?? {}) }),
     });
-    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; going?: number; error?: string; field?: string; suggestion?: string; full?: boolean };
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; going?: number; error?: string; field?: string; suggestion?: string; full?: boolean; appointmentId?: string };
     if (!j.ok) {
       write(cur); // put it back
       return { ok: false, error: j.error ?? "Couldn't save that just now.", field: j.field, suggestion: j.suggestion, full: j.full };
     }
+    // Keep the appointment id, so a later visit can check it's still on (cancelled by email?).
+    if (!going && j.appointmentId) write(read().map((x) => (x.id === id ? { ...x, appt: j.appointmentId } : x)));
     if (typeof j.going === "number") {
       counts = { ...counts, [id]: j.going };
       window.dispatchEvent(new Event(EVENT));

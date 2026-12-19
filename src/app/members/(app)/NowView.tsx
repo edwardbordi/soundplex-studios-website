@@ -168,6 +168,7 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [sent, setSent] = useState(false);
   return (
     <li className="flex items-center gap-4 py-3.5">
       <div className="w-[4.5rem] shrink-0 text-center">
@@ -189,6 +190,17 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
           {count !== undefined && count > 0 && <span>· {count} going</span>}
         </p>
         {error && <p className="mt-1 text-[12.5px] text-[#e5484d]" role="alert">{error}</p>}
+        {sent && going && (
+          // Quiet, like the rest of the row's meta (Ed, 2026-12-19: green was too loud). A small mail icon
+          // carries it; the gold one ties it to the theme without shouting.
+          <p className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] text-(--mx-soft)" role="status">
+            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-(--mx-gold-text)" aria-hidden="true">
+              <rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              <path d="m2.5 4.5 5.5 4 5.5-4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Confirmation emailed, with a link to cancel if plans change.
+          </p>
+        )}
       </div>
       {e.visibility === "private" ? (
         <span className="shrink-0 text-[12.5px] text-(--mx-faint)">Room booked</span>
@@ -220,9 +232,12 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
               setConfirming(false);
               setBusy(true);
               setError("");
+              const wasGoing = going;
               const r = await toggleRsvp(e);
               setBusy(false);
               if (!r.ok) setError(r.error);
+              // Same note as the public site (Ed, 2026-12-19): where the confirmation went.
+              else setSent(!wasGoing && Boolean(e.rsvp));
             }}
             aria-pressed={going}
             aria-label={going ? "Going. Tap to cancel your RSVP" : "RSVP"}

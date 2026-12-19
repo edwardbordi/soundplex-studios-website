@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isAllowedOrigin } from "../../../lib/api-guard";
 import { checkEmail } from "../../../lib/email";
 import { getRoomBookings } from "../../../lib/highlevel/room-calendar";
-import { RSVP_TAG, bookRsvp, cancelRsvp, myRsvps, rsvpCalendars } from "../../../lib/highlevel/rsvp";
+import { RSVP_TAG, bookRsvp, cancelRsvp, liveRsvps, myRsvps, rsvpCalendars } from "../../../lib/highlevel/rsvp";
 import { currentMember } from "../../../lib/members/server";
 import { titleKey } from "../../../lib/series/schema";
 import { seriesByTitle } from "../../../lib/series/series";
@@ -58,9 +58,17 @@ async function findSession(key: string) {
   return { room, booking: b, production: { slug: s.slug, title: s.title, capacity: s.capacity ?? ROOM_CAPACITY[room] ?? 50 }, membersOnly: s.visibility === "members" } as const;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const m = await currentMember().catch(() => null);
-  if (!m || m.status !== "active") return Response.json({ member: false, rsvps: [] });
+  if (!m || m.status !== "active") {
+    // A visitor's browser asks which of ITS appointments are still on (?check=id,id), so a
+    // cancellation from the email's link shows here too.
+    const ids = (new URL(request.url).searchParams.get("check") ?? "")
+      .split(",")
+      .filter((x) => /^[A-Za-z0-9_-]{8,64}$/.test(x))
+      .slice(0, 20);
+    return Response.json({ member: false, rsvps: [], live: ids.length ? await liveRsvps(ids).catch(() => ids) : [] });
+  }
   return Response.json({ member: true, rsvps: await myRsvps(m.email).catch(() => []) });
 }
 

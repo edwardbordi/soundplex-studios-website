@@ -30,6 +30,8 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
   const [typoOk, setTypoOk] = useState(false);
   const [emailStatus, setEmailStatus] = useState<"ok" | "fixed" | "kept" | null>(null);
   const [emailBefore, setEmailBefore] = useState("");
+  /** Where the confirmation was just sent ("" = a member, address not shown); null = nothing just booked. */
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const latestEmail = useRef("");
 
   /** The survey's email check (/api/check-email, the same one /api/rsvp runs on submit), on leaving the field. */
@@ -51,9 +53,10 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
     setError((cur) => (cur?.field === "email" ? null : cur));
     setEmailStatus((cur) => (cur === "kept" || cur === "fixed" ? cur : "ok"));
   };
-  // A signed-in member's RSVPs come from HighLevel, so "You're going" shows on any device.
+  // RSVPs are checked against HighLevel: a member's whole list (any device), a visitor's own
+  // bookings by id (so one cancelled from the email's link stops saying "You're going").
   useEffect(() => {
-    if (member) loadServerRsvps();
+    loadServerRsvps();
   }, [member]);
   if (!rsvp) return null;
 
@@ -83,6 +86,8 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
     const r = await toggleRsvp(e, { person });
     setBusy(false);
     if (r.ok) {
+      // Just booked: say where the confirmation went (Ed, 2026-12-19). Cancelling clears it.
+      setSentTo(going ? null : person?.email ?? "");
       setFormOpen(false);
       onDone?.(going ? "RSVP cancelled" : "You're on the list");
     } else setError({ text: r.error, field: r.field, suggestion: r.suggestion });
@@ -94,6 +99,20 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
         <p className="inline-flex items-center gap-2 rounded-[4px] border border-[#4cc773]/50 bg-[#4cc773]/10 px-4 py-2.5 text-[14px] font-semibold text-[#7ee2a0]">
           <Check /> You&apos;re going
         </p>
+        {sentTo !== null && (
+          <p className="mt-3 text-[13.5px] leading-relaxed text-white/70" role="status">
+            <svg viewBox="0 0 16 16" className="mr-1.5 inline-block h-3.5 w-3.5 -translate-y-px text-[#d4a030]" aria-hidden="true">
+              <rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              <path d="m2.5 4.5 5.5 4 5.5-4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            We just emailed your confirmation{sentTo ? (
+              <>
+                {" "}to <span className="text-white">{sentTo}</span>
+              </>
+            ) : null}
+            . It has a link to cancel if your plans change. Not there? Check your spam folder.
+          </p>
+        )}
         {member && (
           <button type="button" disabled={busy} onClick={() => send()} className="ml-3 text-[13px] text-white/55 underline underline-offset-4 hover:text-white disabled:opacity-50">
             Can&apos;t make it
