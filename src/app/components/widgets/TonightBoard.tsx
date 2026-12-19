@@ -49,7 +49,16 @@ const dur = (ms: number) => {
 const when = (e: VenueEvent, now: Date) => {
   if (sameDay(e.start, now)) return `${e.start.getHours() >= 17 ? "Tonight" : "Today"} · ${time(e.start)}`;
   if (sameDay(e.start, new Date(now.getTime() + DAY))) return `Tomorrow · ${time(e.start)}`;
-  return `${e.start.toLocaleDateString("en-US", { weekday: "long" })} · ${time(e.start)}`;
+  // Within the week the weekday is enough; further out it needs the date ("Tuesday, Jan 19").
+  const far = e.start.getTime() - now.getTime() > 6 * DAY;
+  return `${e.start.toLocaleDateString("en-US", far ? { weekday: "long", month: "short", day: "numeric" } : { weekday: "long" })} · ${time(e.start)}`;
+};
+/** "starts in 3h 20m" today; "in 5 days" / "in 4 weeks" further out (Ed, 2026-12-18: not "763h"). */
+const startsIn = (ms: number) => {
+  if (ms < DAY) return `starts in ${dur(ms)}`;
+  const days = Math.round(ms / DAY);
+  if (days < 2) return "";
+  return days < 14 ? `in ${days} days` : `in ${Math.round(days / 7)} weeks`;
 };
 
 export default function TonightBoard({ events, now, title, locked, onOpen, people, say }: Props) {
@@ -229,7 +238,12 @@ export default function TonightBoard({ events, now, title, locked, onOpen, peopl
             <h3 className={`${POP} mt-2 text-3xl font-semibold leading-tight tracking-tight`}>{spot.title}</h3>
             <p className="mt-1.5 text-[15px] font-medium" style={{ color: GOLD }}>
               {when(spot, now)}
-              {spot.start > now ? ` · starts in ${dur(spot.start.getTime() - now.getTime())}` : ` · until ${time(spot.end)}`}
+              {spot.start > now
+                ? (() => {
+                    const s = startsIn(spot.start.getTime() - now.getTime());
+                    return s ? ` · ${s}` : "";
+                  })()
+                : ` · until ${time(spot.end)}`}
             </p>
             <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/70">{spot.blurb}</p>
             {(left(spot) ?? -1) >= 0 && <Seats e={spot} leftCount={left(spot) ?? 0} member={member} />}
