@@ -36,8 +36,9 @@ export default async function GatedLayout({
     },
     // Who's in the building now + visit history (src/app/admin/(gated)/here). George and Ed only.
     { id: "here", label: "Who's here", href: "/admin/here", icon: "users" },
-    // Custom reports (src/app/admin/(gated)/reports): one card per report; the first is the Black Friday campaign.
-    { id: "reports", label: "Reports", href: "/admin/reports", icon: "doc" },
+    // Reports (src/app/admin/(gated)/reports) are hidden from the menu for now (Ed, 2026-12-21: the
+    // Black Friday report is past). The pages stay; to bring the tab back, restore:
+    //   { id: "reports", label: "Reports", href: "/admin/reports", icon: "doc" },
   ];
   const pinnedNav = [
     { id: "settings", label: "Settings", href: "/admin/account" },
