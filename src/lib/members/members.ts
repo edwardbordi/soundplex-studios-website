@@ -45,6 +45,54 @@ export function getAllMembers(): MemberItem[] {
   return all;
 }
 
+/**
+ * The public wall, LIVE (Ed, 2026-12-21): the Studio files (George's own entries, connection
+ * stories, placeholders) plus every real member George approved in Studio → Members, straight
+ * from their own profile. Rule: status active + on_wall (their consent) + wall_review 'approved'.
+ * Only wall fields are read, never contact details. Fails soft to the files alone (members
+ * project not connected, or the onboarding migration not run yet). Cached 60 s per server.
+ */
+let liveCache: { at: number; members: WallMember[] } | null = null;
+
+async function approvedMembers(): Promise<WallMember[]> {
+  if (liveCache && Date.now() - liveCache.at < 60_000) return liveCache.members;
+  const { membersAdmin, membersAdminConfigured } = await import("./server");
+  if (!membersAdminConfigured()) return [];
+  const { data, error } = await membersAdmin()
+    .from("members")
+    .select("id, first_name, last_name, role, bio, offers, looking, portrait_url, photo_url, created_at")
+    .eq("status", "active")
+    .eq("on_wall", true)
+    .eq("wall_review", "approved")
+    .order("created_at", { ascending: true });
+  if (error) return liveCache?.members ?? [];
+  const members: WallMember[] = (data ?? []).map((m) => ({
+    id: `m-${m.id}`,
+    name: `${m.first_name ?? ""} ${m.last_name ?? ""}`.trim(),
+    role: m.role ?? "",
+    story: m.bio ?? "",
+    offer: m.offers ?? "",
+    looking: m.looking ?? "",
+    ...(m.portrait_url || m.photo_url ? { portrait: (m.portrait_url || m.photo_url) as string } : {}),
+  }));
+  liveCache = { at: Date.now(), members };
+  return members;
+}
+
+export async function getWallLive(): Promise<{ members: WallMember[]; connections: WallConnection[] }> {
+  const base = getWall();
+  let live: WallMember[] = [];
+  try {
+    live = await approvedMembers();
+  } catch {
+    live = [];
+  }
+  // George may already have a Studio entry for the same person: that one wins.
+  const named = new Set(base.members.map((m) => m.name.trim().toLowerCase()));
+  const extra = live.filter((m) => m.name && !named.has(m.name.toLowerCase()));
+  return { members: [...base.members, ...extra], connections: base.connections };
+}
+
 /** The public wall: members who've agreed, and connections both sides agreed to. */
 export function getWall(): { members: WallMember[]; connections: WallConnection[] } {
   const all = getAllMembers().filter((m) => m.permission);

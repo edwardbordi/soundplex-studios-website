@@ -28,7 +28,12 @@ export type MemberRow = {
   messages_from: "everyone" | "allowed" | "nobody";
   socials: string[];
   show_me: boolean;
+  /** The member's own request/consent to be on the public wall. */
   on_wall: boolean;
+  /** George's decision on that request (server only): null = waiting. On the wall = on_wall + 'approved'. */
+  wall_review?: "approved" | "declined" | null;
+  /** When they finished the welcome wizard (/members/start); null = not yet. */
+  onboarded_at?: string | null;
   status: "active" | "paused";
   invited_by: string | null;
   created_at: string;

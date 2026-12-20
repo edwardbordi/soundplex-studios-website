@@ -1,0 +1,25 @@
+<!--
+  SoundPlex member invite (Ed, 2026-12-21). Paste into Supabase (soundplex-members) →
+  Authentication → Emails → Templates → "Invite user".
+  Subject:  You're in: welcome to the Plex Collective
+  {{ .Data.first_name }} comes from Studio's invite form; {{ .ConfirmationURL }} is the one-time link.
+-->
+<div style="margin:0;padding:32px 16px;background:#0d0a08;font-family:Helvetica,Arial,sans-serif;color:#f3eee6">
+  <div style="max-width:520px;margin:0 auto;background:#17120e;border:1px solid #3a2f25;border-radius:8px;padding:36px 32px">
+    <p style="margin:0;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#d4a030">SoundPlex Studios · The Plex Collective</p>
+    <h1 style="margin:14px 0 0;font-size:26px;font-weight:500;line-height:1.25">Welcome, {{ .Data.first_name }}.</h1>
+    <p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#d8d0c4">
+      You’re a member of the Plex Collective. Set up your account to check in, see who’s in the building, save your seat for what’s coming up, and book a room at the member rate.
+    </p>
+    <p style="margin:28px 0 0">
+      <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#d4a030;color:#141414;text-decoration:none;font-weight:600;font-size:15px;padding:14px 24px;border-radius:4px">Set up my account</a>
+    </p>
+    <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:#a89d8f">
+      You’ll choose a password, then a short welcome walks you through your profile. It takes about three minutes.
+    </p>
+    <p style="margin:28px 0 0;font-size:16px;font-style:italic;color:#d4a030">George Koch</p>
+    <p style="margin:28px 0 0;font-size:12.5px;line-height:1.5;color:#7d7266">
+      This link works once. If it has expired, ask George to send a fresh one. Questions? Call (609) 697-2077.
+    </p>
+  </div>
+</div>

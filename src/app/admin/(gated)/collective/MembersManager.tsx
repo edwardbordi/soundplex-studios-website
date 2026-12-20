@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Button, Card, EmptyState, PageHeader, StatusPill, Tabs } from "@realiizlabs/admin/shell";
-import { inviteMember, removeMember, resendInvite, sendPasswordReset, setMemberStatus, type AdminMember } from "@/lib/members/admin-actions";
+import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember } from "@/lib/members/admin-actions";
+import { profileProgress } from "@/lib/members/profile";
 
 type MemberRow = AdminMember;
 
@@ -80,6 +81,17 @@ export default function MembersManager({ initial, configured, loadError }: { ini
     });
   };
 
+  // The public wall (Ed, 2026-12-21: "george must approve first"). Approving shows them on the
+  // wall straight from their own profile; declining or taking them off keeps them off.
+  const wall = (m: MemberRow, decision: "approved" | "declined" | "pending") =>
+    start(async () => {
+      const res = await reviewWall(m.id, decision);
+      if (!res.ok) return setMsg({ ok: false, text: res.error });
+      setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, wall_review: decision === "pending" ? null : decision } : x)));
+      setMsg({ ok: true, text: res.message ?? "Saved." });
+    });
+  const requests = members.filter((m) => m.status === "active" && m.on_wall && !m.wall_review);
+
   const linkBtn = "cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] hover:underline disabled:opacity-50";
 
   return (
@@ -121,12 +133,16 @@ export default function MembersManager({ initial, configured, loadError }: { ini
                 <label htmlFor="inv-email" className="acct-label">Email</label>
                 <input id="inv-email" name="email" type="email" required className="acct-input" />
               </div>
+              <div className="acct-field">
+                <label htmlFor="inv-phone" className="acct-label">Phone</label>
+                <input id="inv-phone" name="phone" type="tel" maxLength={32} className="acct-input" />
+              </div>
             </div>
             <div className="mt-4 flex items-center gap-3">
               <Button type="submit" variant="primary" disabled={pending}>
                 {pending ? "Sending…" : "Send invite"}
               </Button>
-              <span className="text-sm" style={{ color: "var(--text-muted)" }}>They’ll get an email to choose a password and fill in their profile.</span>
+              <span className="text-sm" style={{ color: "var(--text-muted)" }}>Just the basics. They’ll get an email to choose a password, then a short welcome walks them through their profile.</span>
             </div>
           </Card>
         </form>
@@ -138,6 +154,46 @@ export default function MembersManager({ initial, configured, loadError }: { ini
         </p>
       )}
       {loadError && <p className="mb-4 text-sm text-red-600">Couldn’t load the list: {loadError}</p>}
+
+      {requests.length > 0 && (
+        <div className="mb-6">
+          <Card title={`Asking to be on the public wall (${requests.length})`}>
+            <p className="mb-4 text-sm" style={{ color: "var(--text-muted)" }}>
+              Approve and they appear on the Connection Wall within a few minutes, exactly as shown here. Never their contact details.
+            </p>
+            <ul className="grid gap-4">
+              {requests.map((m) => (
+                <li key={m.id} className="flex gap-4 rounded-lg border p-4" style={{ borderColor: "var(--border)" }}>
+                  {m.portrait_url || m.photo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a member's own upload, any host in the avatars bucket
+                    <img src={(m.portrait_url || m.photo_url) ?? ""} alt="" className="h-28 w-[90px] shrink-0 rounded object-cover grayscale" />
+                  ) : (
+                    <div className="grid h-28 w-[90px] shrink-0 place-items-center rounded text-xs" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>
+                      No portrait
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 text-sm">
+                    <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
+                      {fullName(m)}
+                      {m.role && <span className="font-normal" style={{ color: "var(--text-muted)" }}> · {m.role}</span>}
+                    </p>
+                    {m.bio && <p className="mt-1">{m.bio}</p>}
+                    {m.offers && <p className="mt-1"><span style={{ color: "var(--text-muted)" }}>Offers: </span>{m.offers}</p>}
+                    {m.looking && <p className="mt-0.5"><span style={{ color: "var(--text-muted)" }}>Looking for: </span>{m.looking}</p>}
+                    {profileProgress(m).missing.length > 0 && (
+                      <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>Still missing: {profileProgress(m).missing.join(", ").toLowerCase()}</p>
+                    )}
+                    <div className="mt-3 flex gap-2">
+                      <Button size="sm" variant="primary" disabled={pending} onClick={() => wall(m, "approved")}>Approve</Button>
+                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => wall(m, "declined")}>Not now</Button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      )}
 
       {members.length === 0 ? (
         <EmptyState title="No members yet">Invite the first one above.</EmptyState>
@@ -160,13 +216,14 @@ export default function MembersManager({ initial, configured, loadError }: { ini
                   <th>Member</th>
                   <th className="rz-fit">Invited</th>
                   <th className="rz-fit">Status</th>
+                  <th className="rz-fit">Public wall</th>
                   <th className="rz-fit" />
                 </tr>
               </thead>
               <tbody>
                 {shown.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="rz-muted">Nobody here with that filter.</td>
+                    <td colSpan={5} className="rz-muted">Nobody here with that filter.</td>
                   </tr>
                 ) : (
                   shown.map((m) => (
@@ -180,10 +237,37 @@ export default function MembersManager({ initial, configured, loadError }: { ini
                         {fmtDate(m.created_at)}
                       </td>
                       <td className="rz-fit">
-                        {m.status === "active" && m.pending ? (
-                          <StatusPill tone="warn" title="Invited, but hasn’t set up their account yet">Invite pending</StatusPill>
+                        {m.status !== "active" ? (
+                          <StatusPill tone="neutral">Paused</StatusPill>
+                        ) : m.pending ? (
+                          <StatusPill tone="warn" title="Invited, but hasn’t set up their account yet">Invited</StatusPill>
+                        ) : profileProgress(m).percent < 100 ? (
+                          <StatusPill tone="neutral" title={`Missing: ${profileProgress(m).missing.join(", ")}`}>
+                            {`Joined · profile ${profileProgress(m).percent}%`}
+                          </StatusPill>
                         ) : (
-                          <StatusPill tone={m.status === "active" ? "up" : "neutral"}>{m.status === "active" ? "Active" : "Paused"}</StatusPill>
+                          <StatusPill tone="up">Profile complete</StatusPill>
+                        )}
+                      </td>
+                      <td className="rz-fit">
+                        {!m.on_wall ? (
+                          <span className="rz-muted">—</span>
+                        ) : m.wall_review === "approved" ? (
+                          <>
+                            <StatusPill tone="up">On the wall</StatusPill>{" "}
+                            <button type="button" disabled={pending} onClick={() => wall(m, "declined")} className={linkBtn} title="Take them off the public wall">
+                              Take off
+                            </button>
+                          </>
+                        ) : m.wall_review === "declined" ? (
+                          <>
+                            <StatusPill tone="neutral">Not now</StatusPill>{" "}
+                            <button type="button" disabled={pending} onClick={() => wall(m, "approved")} className={linkBtn}>
+                              Approve
+                            </button>
+                          </>
+                        ) : (
+                          <StatusPill tone="warn">Asked</StatusPill>
                         )}
                       </td>
                       <td className="rz-fit">
