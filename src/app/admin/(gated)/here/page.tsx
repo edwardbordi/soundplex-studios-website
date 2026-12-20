@@ -2,6 +2,7 @@ import { PageHeader } from "@realiizlabs/admin/shell";
 import { studio } from "@/lib/admin/studio";
 import { membersAdmin, membersAdminConfigured } from "@/lib/members/server";
 import { SITE_TIMEZONE } from "@/lib/site-config";
+import { RefreshButton } from "./RefreshButton";
 
 /**
  * Studio → Who's here (Ed, 2026-12-20): for George (and Ed) only. Everyone in the building right
@@ -72,7 +73,11 @@ export default async function WhosHerePage() {
 
   return (
     <>
-      <PageHeader title="Who's here" subtitle="Members in the building right now, and their visits over the last 30 days. Only you can see this page." />
+      <PageHeader
+        title="Who's here"
+        subtitle={`Members in the building right now, and their visits over the last 30 days. Only you can see this page. Updated ${time(new Date(now).toISOString())}.`}
+        actions={<RefreshButton />}
+      />
 
       <section className="mb-8 grid gap-4 md:grid-cols-3">
         {Object.entries(ROOM_NAMES).map(([slug, room]) => {
