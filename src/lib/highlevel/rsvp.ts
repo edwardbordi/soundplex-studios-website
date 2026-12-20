@@ -220,6 +220,36 @@ export async function myRoomBookings(email: string): Promise<{ id: string; room:
     .map(({ e, start, end }) => ({ id: `hl-${String(e.id)}-${start.getTime()}`, room: byCal.get(String(e.calendarId))!, start: start.getTime(), end: end.getTime() }));
 }
 
+/**
+ * A member checked in: any of their RSVPs happening right now (from an hour before it starts to
+ * when it ends) is marked "showed" in HighLevel, so George sees who actually came (Ed, 2026-12-20).
+ * Any room: a two-room production's RSVP sits on its first room's calendar. Returns how many.
+ */
+export async function markShowed(email: string): Promise<number> {
+  const cfg = askHighLevel();
+  const cals = new Set(Object.values(rsvpCalendars()));
+  if (!cfg || !cals.size) return 0;
+  const contactId = await contactIdByEmail(email);
+  if (!contactId) return 0;
+  const r = await hl(`/contacts/${contactId}/appointments`);
+  if (!r.ok) return 0;
+  const now = Date.now();
+  const due = ((r.json.events as Raw[]) ?? []).filter((e) => {
+    if (!cals.has(String(e.calendarId)) || !live(e)) return false;
+    if (String(e.appointmentStatus ?? "").toLowerCase() === "showed") return false;
+    const start = parseHlTime(e.startTime)?.getTime() ?? 0;
+    const end = parseHlTime(e.endTime)?.getTime() ?? 0;
+    return now >= start - 3_600_000 && now <= end;
+  });
+  let n = 0;
+  for (const e of due) {
+    const res = await hl(`/calendars/events/appointments/${String(e.id)}`, { method: "PUT", version: "2021-04-15", body: { appointmentStatus: "showed", ignoreFreeSlotValidation: true } });
+    if (res.ok) n++;
+    else console.error("[rsvp] couldn't mark showed", res.status, res.json);
+  }
+  return n;
+}
+
 async function contactIdByEmail(email: string): Promise<string | null> {
   const cfg = askHighLevel();
   if (!cfg || !email) return null;
