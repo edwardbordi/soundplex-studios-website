@@ -53,6 +53,9 @@ export default function MemberBridge() {
         await sb.from("check_ins").delete().eq("member_id", userId);
       }
       window.dispatchEvent(new Event(PRESENCE_EVENT));
+      // Checked in (not "on my way"): an RSVP of theirs happening now counts as "showed" in
+      // HighLevel, so George sees who came (Ed, 2026-12-20). Fire and forget.
+      if (at.checkedIn) void fetch("/api/rsvp/showed", { method: "POST" }).catch(() => {});
     };
 
     const unwatch = onVenueSession(() => {

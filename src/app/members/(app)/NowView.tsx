@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CalItem } from "../../../lib/events/constants";
-import { MEMBERS, ROOMS, catOf, roomOf, roomsName, type VenueEvent } from "../../../lib/venue/data";
+import { ROOMS, catOf, roomOf, roomsName, type VenueEvent } from "../../../lib/venue/data";
+import { useWhosHere } from "../../../lib/members/presence";
 import { setSession, useVenueSession } from "../../../lib/venue/session";
 import { Avatar } from "./MemberShell";
 import { useState } from "react";
@@ -14,7 +15,6 @@ import { EYEBROW, Em, PANEL, PageHead, eventTitle, fmtDay, fmtRange, isLive, rsv
  * your way), who's in which room, and what's on next with one-tap RSVPs.
  * Who's here is SAMPLE people until live check-ins (the next build); you appear for real.
  */
-const SAMPLE_HERE = MEMBERS.slice(0, 6).map((m, i) => ({ ...m, room: ROOMS[i % ROOMS.length].id }));
 
 function greeting(now: Date) {
   const h = now.getHours();
@@ -24,6 +24,7 @@ function greeting(now: Date) {
 export default function NowView({ items, showSamples }: { items: CalItem[]; showSamples: boolean }) {
   const now = useNow();
   const s = useVenueSession();
+  const whos = useWhosHere();
   const rsvps = useRsvps();
   const events = useEvents(items, showSamples, now);
   const first = s.name || "there";
@@ -33,7 +34,11 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
   const liveIn = (room: string) => events.find((e) => e.room === room && !e.ambient && isLive(e, now)) ?? events.find((e) => e.room === room && isLive(e, now));
   const upcoming = events.filter((e) => e.end > now && (e.visibility !== "private" || e.mine) && !e.ambient).slice(0, 5);
   const here = s.checkedIn;
-  const sampleIn = (room: string) => SAMPLE_HERE.filter((m) => m.room === room);
+  // Live "Who's here" (Ed, 2026-12-20): real check-ins from every member, from the database.
+  // Visible members by name; members who chose not to be shown only add to the count.
+  const others = (room: string, kind: "here" | "on_way") =>
+    [...whos.map.entries()].filter(([id, p]) => p.room === room && p.kind === kind && id !== whos.me).map(([id]) => whos.people[id]).filter(Boolean);
+  const countIn = (room: string) => Math.max(whos.counts[room]?.here ?? 0, others(room, "here").length + (here === room ? 1 : 0));
 
   return (
     <>
@@ -48,15 +53,37 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
         // Check out lives in the top bar now, on every page (Ed, 2026-10-30).
       />
 
+      {/* Checked in: is this room booked now or later today? (Ed, 2026-12-20.) Using a room isn't
+          reserving it, so say so before anyone has to be asked to move. */}
+      {(() => {
+        if (!here) return null;
+        const inRoom = (e: VenueEvent) => (e.room === here || e.alsoRooms?.includes(here)) && !e.mine && !e.sample;
+        const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        const nowBooked = events.find((e) => inRoom(e) && isLive(e, now));
+        const later = events.find((e) => inRoom(e) && e.start > now && e.start < endOfDay);
+        const t = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: d.getMinutes() ? "2-digit" : undefined });
+        const msg = nowBooked
+          ? `Heads up: the ${roomOf(here).name} is booked right now, until ${t(nowBooked.end)}. Please make room, or move to a free room.`
+          : later
+            ? `Heads up: the ${roomOf(here).name} is booked from ${t(later.start)} today. Please wrap up and move before then.`
+            : null;
+        return msg ? (
+          <p className="mb-5 rounded-[6px] border border-(--mx-gold)/50 bg-(--mx-gold)/10 px-4 py-3 text-[14px] text-(--mx-text)" role="status">
+            {msg}
+          </p>
+        ) : null;
+      })()}
+
       {/* Check in */}
       <section aria-label="Check in" className="grid gap-4 sm:grid-cols-3">
         {ROOMS.map((r) => {
           const mine = here === r.id;
           const live = liveIn(r.id);
-          const people = sampleIn(r.id).length + (mine ? 1 : 0);
+          const people = countIn(r.id);
           return (
             <div key={r.id} className={`mx-roomcard group relative overflow-hidden rounded-[8px] rounded-bl-none border ${mine ? "border-(--mx-ok)" : "border-(--mx-line)"} bg-[#050505]`}>
-              <div className="relative h-36 sm:h-40">
+              {/* overflow-hidden: the photo zooms on hover; without a clip its edge slid past the shade (Ed, 2026-12-20). */}
+              <div className="relative h-36 overflow-hidden sm:h-40">
                 <Image src={r.photo} alt="" fill sizes="(min-width: 640px) 33vw, 100vw" className="mx-roomcard__photo object-cover opacity-80 transition-transform duration-500 group-hover:scale-[1.03]" />
                 <div className="mx-roomcard__shade absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" aria-hidden="true" />
                 <div className="absolute inset-x-4 bottom-3 text-white">
@@ -102,12 +129,16 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
           </div>
           <div className="mt-4 space-y-5">
             {ROOMS.map((r) => {
-              const ppl = sampleIn(r.id);
+              const ppl = others(r.id, "here");
+              const coming = others(r.id, "on_way");
               const mine = here === r.id;
-              if (!ppl.length && !mine) return null;
+              const hidden = Math.max(0, countIn(r.id) - ppl.length - (mine ? 1 : 0));
+              if (!ppl.length && !mine && !hidden && !coming.length) return null;
               return (
                 <div key={r.id}>
-                  <p className={EYEBROW}>{r.name}</p>
+                  <p className={EYEBROW}>
+                    {r.name} · {countIn(r.id)} here
+                  </p>
                   <ul className="mt-2 space-y-2">
                     {mine && (
                       <li className="flex items-center gap-3">
@@ -115,29 +146,41 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
                           <Avatar photo={s.photo} name={s.name} size={34} />
                         </span>
                         <span className="text-[14.5px]">
-                          You {!s.showMe && <span className="text-(--mx-faint)">(hidden)</span>}
+                          You {!s.showMe && <span className="text-(--mx-faint)">(hidden from other members)</span>}
                         </span>
                       </li>
                     )}
                     {ppl.map((m) => (
-                      <li key={m.name} className="flex items-center gap-3">
-                        <span className="relative h-[34px] w-[34px] shrink-0 overflow-hidden rounded-full">
-                          <Image src={m.photo} alt="" fill sizes="34px" className="object-cover" />
-                        </span>
+                      <li key={m.id} className="flex items-center gap-3">
+                        <Avatar photo={m.photo_url ?? ""} name={m.first_name} size={34} />
                         <span className="min-w-0">
                           <span className="block text-[14.5px]">
-                            {m.name} {m.last}
+                            {m.first_name} {m.last_name}
                           </span>
-                          <span className="block text-[12.5px] text-(--mx-muted)">{m.role}</span>
+                          {m.role && <span className="block text-[12.5px] text-(--mx-muted)">{m.role}</span>}
                         </span>
                       </li>
                     ))}
+                    {hidden > 0 && (
+                      <li className="text-[13.5px] text-(--mx-muted)">
+                        + {hidden} more member{hidden === 1 ? "" : "s"} (not shown)
+                      </li>
+                    )}
+                    {coming.length > 0 && (
+                      <li className="text-[13px] text-(--mx-faint)">On the way: {coming.map((m) => m.first_name).join(", ")}</li>
+                    )}
                   </ul>
                 </div>
               );
             })}
+            {ROOMS.every((r) => !countIn(r.id) && !others(r.id, "on_way").length) && (
+              <p className="text-[14px] text-(--mx-muted)">Nobody’s checked in right now. Be the first: tap Check in on a room above.</p>
+            )}
           </div>
-          <p className="mt-5 border-t border-(--mx-line) pt-4 text-[12.5px] text-(--mx-faint)">Sample people for now. Live check-ins from every member are coming next.</p>
+          {/* The house rule (Ed, 2026-12-20; George to confirm the wording). */}
+          <p className="mt-5 border-t border-(--mx-line) pt-4 text-[12.5px] leading-relaxed text-(--mx-faint)">
+            Checking in means you’re using the room, not reserving it. Need a room to yourself? Book it at the member rate. Otherwise you’re welcome in any free room, but you may be asked to move if a member or client books it.
+          </p>
         </section>
 
         {/* Coming up */}
