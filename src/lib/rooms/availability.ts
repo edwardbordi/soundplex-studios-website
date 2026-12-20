@@ -8,6 +8,8 @@ import { SITE_TIMEZONE } from "../site-config";
  * HOURS: Monday–Saturday 9–8; Sunday is members-only, so not offered here).
  */
 export type Busy = Record<string, [number, number][]>;
+/** Opening hours by weekday (0 = Sunday): HOURS (public) or MEMBER_HOURS (members, Sunday too). */
+export type Hours = Record<number, [number, number] | null>;
 
 /** Epoch ms for a wall-clock hour on a day, in the studio's time zone. */
 export function studioMs(day: string, hour: number): number {
@@ -24,9 +26,9 @@ export function studioMs(day: string, hour: number): number {
 const clash = (list: [number, number][] | undefined, a: number, b: number) => (list ?? []).some(([s, e]) => s < b && e > a);
 
 /** From a start hour, how many whole hours `room` (or any one room) stays free before closing. */
-export function freeHoursFrom(busy: Busy, room: string | undefined, day: string, start: number): number {
+export function freeHoursFrom(busy: Busy, room: string | undefined, day: string, start: number, hoursTable: Hours = HOURS): number {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
-  const open = HOURS[dow];
+  const open = hoursTable[dow];
   if (!open) return 0;
   const rooms = room && room !== "not-sure" ? [room] : ["wood-room", "studio-a", "sound-lounge"];
   let best = 0;
@@ -43,9 +45,9 @@ export function freeHoursFrom(busy: Busy, room: string | undefined, day: string,
  * closing, with `room` free the whole time. room "not-sure" (or empty) = any one room free.
  * Starts less than two hours from now are left out.
  */
-export function freeStarts(busy: Busy, room: string | undefined, day: string, hours = 2, now = Date.now()): number[] {
+export function freeStarts(busy: Busy, room: string | undefined, day: string, hours = 2, now = Date.now(), hoursTable: Hours = HOURS): number[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
-  const open = HOURS[dow];
+  const open = hoursTable[dow];
   if (!open) return [];
   const rooms = room && room !== "not-sure" ? [room] : ["wood-room", "studio-a", "sound-lounge"];
   const out: number[] = [];

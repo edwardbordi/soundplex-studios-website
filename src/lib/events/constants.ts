@@ -69,6 +69,8 @@ export const KIND_COLORS: Record<string, string> = {
 
 /** Public opening hours (George, 2026-12-18: Monday–Saturday, 9 AM–8 PM; Sundays members only; see site-config HOURS_SPEC). 0 = Sunday. null = closed to the public. */
 export const HOURS: Record<number, [number, number] | null> = { 0: null, 1: [9, 20], 2: [9, 20], 3: [9, 20], 4: [9, 20], 5: [9, 20], 6: [9, 20] };
+/** Members' hours: the public week plus Sunday, 12 PM–9 PM (George, 2026-12-19). For member room booking. */
+export const MEMBER_HOURS: Record<number, [number, number] | null> = { ...HOURS, 0: [12, 21] };
 
 export type Visibility = "public" | "members" | "private";
 

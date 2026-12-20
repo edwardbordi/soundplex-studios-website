@@ -87,9 +87,9 @@ export const PREVIEW_SCORES = {
 export const SITE_TIMEZONE = "America/New_York";
 
 /**
- * Opening hours, in SITE_TIMEZONE. George, 2026-12-18 (his answers in the bookings sheet):
- * Monday – Saturday, 9 AM – 8 PM, and Sundays open to members only (Sunday times still to come
- * from George). HOURS_SPEC is the PUBLIC week: it drives "Open now · until 8 PM" (lib/hours.ts)
+ * Opening hours, in SITE_TIMEZONE. George, 2026-12-18/19 (his answers in the bookings sheet):
+ * Monday – Saturday, 9 AM – 8 PM, and Sundays open to members only, 12 PM – 9 PM (members'
+ * hours live in events/constants MEMBER_HOURS). HOURS_SPEC is the PUBLIC week: it drives "Open now · until 8 PM" (lib/hours.ts)
  * and the JSON-LD, so Sunday isn't in it. HOURS_ROWS is the same week written for people. Change
  * them together, with HOURS_TEXT / HOURS_SUNDAY and the survey's start times (lib/survey/flow.ts).
  */
@@ -98,12 +98,12 @@ export const HOURS_SPEC = [
 ];
 export const HOURS_ROWS = [
   { days: "Mon–Sat", time: "9 AM – 8 PM" },
-  { days: "Sun", time: "Members only" },
+  { days: "Sun", time: "Members, 12 – 9 PM" },
 ];
 /** The hours in a sentence, for About, Contact and the Ask bot. */
 export const HOURS_TEXT = "Monday to Saturday, 9 AM to 8 PM";
-/** Sundays, in a sentence. */
-export const HOURS_SUNDAY = "Sundays are open to members only.";
+/** Sundays, in a sentence (George, 2026-12-19: members only, 12 PM to 9 PM). */
+export const HOURS_SUNDAY = "Sundays are open to members only, 12 PM to 9 PM.";
 
 /** One-line description used as the default meta description + OG description. */
 export const SITE_DESCRIPTION =
