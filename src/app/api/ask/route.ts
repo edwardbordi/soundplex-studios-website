@@ -5,6 +5,7 @@ import { CONTACT_EMAIL, HOURS_SUNDAY, HOURS_TEXT, LOCATION, PHONE_DISPLAY, SITE_
 import { roomCalendars } from "../../../lib/highlevel/ask";
 import { getRoomBookings } from "../../../lib/highlevel/room-calendar";
 import { freeStarts, type Busy } from "../../../lib/rooms/availability";
+import { MEMBER_HOURS } from "../../../lib/events/constants";
 import { currentMember } from "../../../lib/members/server";
 
 /**
@@ -71,7 +72,7 @@ function facts(): string {
 FACTS ABOUT SOUNDPLEX STUDIOS
 What it is: a creative and media production studio in Pennsauken, NJ, run by George Koch. Recording, podcast, video and photography studios, and a creative community, the Plex Collective. In a historic building that was once home to the Victor Talking Machine Co.; Dick Clark had an office in what is now the SoundLounge.
 Address: ${LOCATION}. Parking on site behind and alongside the building, on the street, and in nearby lots (the Merchantville Walkway lot is a five-minute walk to the back entrance).
-Hours: ${HOURS_TEXT}. ${HOURS_SUNDAY} (Don't give Sunday times; if asked, George can say.)
+Hours: ${HOURS_TEXT}. ${HOURS_SUNDAY}
 Phone: ${PHONE_DISPLAY}. Email: ${CONTACT_EMAIL}.
 
 WHAT THE ROOMS CAN BE BOOKED FOR (only these): ${USE_LIST}, and other substantially similar creative or media-production work SoundPlex approves. Every room can be booked for any of them.
@@ -158,8 +159,9 @@ async function roomOpenTimes(rooms: string[]): Promise<string> {
     const day = dayKey(new Date(now.getTime() + i * 86_400_000));
     const when = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
     for (const r of rooms) {
-      const starts = freeStarts(busy, r, day, 2, now.getTime());
-      lines.push(`${i === 0 ? "Today, " : i === 1 ? "Tomorrow, " : ""}${when}, ${names[r] ?? r}: ${starts.length ? starts.map(label).join(", ") : day && new Date(`${day}T12:00:00Z`).getUTCDay() === 0 ? "Sunday (members only): times in the booking panel" : "nothing free for 2 hours"}`);
+      // Members' hours: Sunday 12–9 too (George, 2026-12-19).
+      const starts = freeStarts(busy, r, day, 2, now.getTime(), MEMBER_HOURS);
+      lines.push(`${i === 0 ? "Today, " : i === 1 ? "Tomorrow, " : ""}${when}, ${names[r] ?? r}: ${starts.length ? starts.map(label).join(", ") : "nothing free for 2 hours"}`);
     }
   }
   return lines.join("\n");

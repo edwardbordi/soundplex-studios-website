@@ -47,6 +47,10 @@ const BOOKINGS: Booking[] = [
   { title: "Business Workshops", room: "wood-room", date: "2027-02-11", start: "14:00", end: "17:00", rrule: "FREQ=WEEKLY;BYDAY=TH", host: "Plex Members" },
   { title: "SoundPlex Unplugged", room: "studio-a", date: "2027-02-25", start: "18:00", end: "20:00", rrule: "FREQ=MONTHLY;INTERVAL=2;BYDAY=4TH", host: "SoundPlex Staff" },
   ...GOURMET_MAMA.map((date): Booking => ({ title: "Gourmet Mama", room: "wood-room", date, start: "17:00", end: "20:00", host: "Kelly Lyons, SoundPlex Staff" })),
+  // George's corrected first dates (his sheet, 2026-12-19): the series above start later, so the
+  // first session is added on its own. Neoterica starts Mon 1/11; the Saturday promo, Sat 1/16.
+  { title: "Neoterica Art Academy", room: "wood-room", date: "2027-01-11", start: "09:00", end: "17:00", host: "Lisa Silas, Matt Riggs" },
+  { title: "Plex Membership Promotional Meeting", room: "sound-lounge", date: "2027-01-16", start: "11:00", end: "14:00", host: "George Koch, Cristina Vann" },
 ];
 
 /** "2027-01-19" + "15:00" in New York → "2027-01-19T15:00:00-05:00". */

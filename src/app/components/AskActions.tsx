@@ -5,7 +5,7 @@ import { pushDataLayerEvent } from "./AnalyticsBeacon";
 import ForwardArrow from "./ForwardArrow";
 import { formatPhone } from "../../lib/phone";
 import { SITE_TIMEZONE } from "../../lib/site-config";
-import { HOURS } from "../../lib/events/constants";
+import { MEMBER_HOURS } from "../../lib/events/constants";
 import { loadMyBookings } from "../../lib/members/bookings";
 import { SMS_CONSENT_LEAD } from "../../lib/sms-consent";
 
@@ -310,14 +310,13 @@ export function RoomBookFlow({
   const fits = (all: Set<number>, s: string) => {
     const t = Date.parse(s);
     for (let h = 1; h < hours; h++) if (!all.has(t + h * 3_600_000)) return false;
-    // …and it ends by closing on an open day (Ed, 2026-12-19: an 8 PM start was offered). The
-    // room calendars' own hours can run later; the building's hours win. Sunday (members only,
-    // no set hours yet) is left to the calendar.
+    // …and it's inside members' hours (Ed, 2026-12-19: an 8 PM start was offered). The room
+    // calendars' own hours can differ; the building's win: Mon–Sat 9–8, Sunday 12–9 (members).
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", { timeZone: SITE_TIMEZONE, weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(new Date(t)).map((p) => [p.type, p.value]),
     );
-    const open = HOURS[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday)];
-    if (open && (Number(parts.hour) < open[0] || Number(parts.hour) + hours > open[1])) return false;
+    const open = MEMBER_HOURS[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday)];
+    if (!open || Number(parts.hour) < open[0] || Number(parts.hour) + hours > open[1]) return false;
     return true;
   };
   const allStarts = new Set((days ?? []).flatMap((d) => d.slots.map((s) => Date.parse(s))));
