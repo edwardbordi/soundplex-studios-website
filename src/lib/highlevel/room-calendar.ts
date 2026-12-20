@@ -18,7 +18,24 @@ import { askHighLevel, roomCalendars } from "./ask";
 const BASE = "https://services.leadconnectorhq.com";
 const VERSION = "2021-04-15";
 /** HighLevel's event list is asked for in slices this long (ms), to stay well inside any range limit. */
-const SLICE = 30 * 86_400_000;
+// 100 days: the site's ~4-month window is 2 requests per calendar, not 5 (Ed, 2026-12-20: `next build`
+// renders every page at once and HighLevel answered 429 "too many requests"). One call already
+// returns a recurring series' every date across a range this long (checked 2026-12-19).
+const SLICE = 100 * 86_400_000;
+
+/**
+ * One answer per window per server process for a few seconds: every page in a build (or a burst of
+ * visitors) asks for the same calendars at once, and HighLevel allows ~100 requests per 10 s.
+ */
+const inflight = new Map<string, { at: number; p: Promise<unknown> }>();
+export function shared<T>(key: string, make: () => Promise<T>, ttlMs = 30_000): Promise<T> {
+  const hit = inflight.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.p as Promise<T>;
+  const p = make();
+  inflight.set(key, { at: Date.now(), p });
+  p.catch(() => inflight.delete(key));
+  return p;
+}
 export const ROOM_CALENDAR_REVALIDATE = 60;
 
 export type RoomBooking = {
@@ -105,7 +122,11 @@ function toBooking(r: Raw, room: string, calendarId: string, source: RoomBooking
  * Every booking in every room calendar between `from` and `to`. Never throws: a room whose
  * calendar fails just shows nothing (and logs), the rest of the site carries on.
  */
-export async function getRoomBookings(from: Date, to: Date): Promise<RoomBooking[]> {
+export function getRoomBookings(from: Date, to: Date): Promise<RoomBooking[]> {
+  return shared(`rooms:${from.getTime()}-${to.getTime()}`, () => fetchRoomBookings(from, to));
+}
+
+async function fetchRoomBookings(from: Date, to: Date): Promise<RoomBooking[]> {
   const cfg = askHighLevel();
   const rooms = Object.entries(roomCalendars());
   if (!cfg || rooms.length === 0) return [];

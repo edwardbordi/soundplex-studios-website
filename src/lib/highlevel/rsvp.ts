@@ -3,7 +3,7 @@ import { rsvpKey } from "../events/constants";
 import { SITE_TIMEZONE } from "../site-config";
 import { SMS_CONSENT_TEXT } from "../sms-consent";
 import { askHighLevel, hl, note, roomCalendars, tag, upsertContact } from "./ask";
-import { CANCELLED, getJson, parseHlTime, slices } from "./room-calendar";
+import { CANCELLED, getJson, parseHlTime, shared, slices } from "./room-calendar";
 
 /**
  * RSVPs, the 5 Degrees way (Ed, 2026-12-19): one RSVP = one appointment for that person on the
@@ -54,7 +54,12 @@ const seatsOf = (r: Raw) => {
 const live = (r: Raw) => !CANCELLED.has(String(r.appointmentStatus ?? "").toLowerCase()) && r.deleted !== true;
 
 /** How many are going, per session key (room@startMs), across every room's RSVP calendar. Cached 60 s. */
-export async function getRsvpCounts(from: Date, to: Date): Promise<Map<string, number> | undefined> {
+export function getRsvpCounts(from: Date, to: Date): Promise<Map<string, number> | undefined> {
+  // Shared briefly (see room-calendar `shared`): 10 s, so a new RSVP shows on the next page load.
+  return shared(`rsvp:${from.getTime()}-${to.getTime()}`, () => fetchRsvpCounts(from, to), 10_000);
+}
+
+async function fetchRsvpCounts(from: Date, to: Date): Promise<Map<string, number> | undefined> {
   const cfg = askHighLevel();
   const cals = Object.entries(rsvpCalendars());
   if (!cfg || !cals.length) return undefined;
