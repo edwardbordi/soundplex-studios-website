@@ -542,6 +542,9 @@ body {
 .mx-toast__bar { width: 100%; animation: mx-toast-bar linear forwards; }
 @keyframes mx-toast-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes mx-toast-bar { from { width: 100%; } to { width: 0; } }
+/* The new-member wizard (/members/start): each step and tour card eases in. */
+@keyframes mxFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .animate-\[mxFadeUp_\.35s_ease-out\], .animate-\[mxFadeUp_\.3s_ease-out\] { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .mx-toast { animation: none; } .mx-toast__bar { display: none; } }
 /* The members' message box: its pill already turns gold on focus, so no second ring. */
 .mx-compose:focus,

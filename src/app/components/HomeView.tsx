@@ -21,7 +21,7 @@ import ScrollHero from "./ScrollHero";
 // Version C uses the working copy (V3); the original fly-through is FlythroughV2, untouched.
 import FlythroughV3 from "./widgets/FlythroughV3";
 import { HeroLive, ThisWeek } from "./widgets/HomeNow";
-import { getWall } from "../../lib/members/members";
+import { getWallLive } from "../../lib/members/members";
 import { getCalendarItems } from "../../lib/events/public";
 import { getAllPosts } from "../../lib/blog/posts";
 import JsonLd from "./JsonLd";
@@ -118,7 +118,7 @@ const H2 = "font-[family-name:var(--font-poppins)] text-4xl font-semibold leadin
  * pulls it up over the last frame), which the "Three ways in" section gets when hero is C.
  */
 export default async function HomeView({ hero = "fill", night }: { hero?: "fill" | "scroll" | "flythrough"; night?: string }) {
-  const wall = getWall();
+  const wall = await getWallLive();
   const items = await getCalendarItems();
   const posts = getAllPosts()
     .slice()

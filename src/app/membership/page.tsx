@@ -10,7 +10,7 @@ import ConnectionWall from "../components/widgets/ConnectionWall";
 import UpcomingEvents from "../components/widgets/UpcomingEvents";
 import { buildPageMetadata, breadcrumbJsonLd, serviceJsonLd } from "../../lib/seo";
 import { SITE_NAME } from "../../lib/site-config";
-import { getWall } from "../../lib/members/members";
+import { getWallLive } from "../../lib/members/members";
 import { getUpcomingAndPast } from "../../lib/events/public";
 
 /**
@@ -25,8 +25,11 @@ export const metadata = buildPageMetadata({
   focusKeyword: "creative membership South Jersey",
 });
 
-export default function MembershipPage() {
-  const wall = getWall();
+/** The wall includes members George approves in Studio (live from their profiles): re-check every 5 minutes. */
+export const revalidate = 300;
+
+export default async function MembershipPage() {
+  const wall = await getWallLive();
   const upcoming = getUpcomingAndPast().upcoming.slice(0, 3);
   return (
     <>

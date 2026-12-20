@@ -8,6 +8,7 @@ import { useWhosHere } from "../../../lib/members/presence";
 import { setSession, useVenueSession } from "../../../lib/venue/session";
 import { Avatar } from "./MemberShell";
 import { useState } from "react";
+import ProfileNudge from "./ProfileNudge";
 import { EYEBROW, Em, PANEL, PageHead, eventTitle, fmtDay, fmtRange, isLive, rsvpIdOf, toggleRsvp, useEvents, useGoing, useNow, useRsvps } from "./shared";
 
 /**
@@ -52,6 +53,8 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
         sub={here ? `You’re checked into ${roomOf(here).name}${s.showMe ? "" : " (hidden from other members)"}.` : s.onWay ? `On your way to ${roomOf(s.onWay).name}.` : "You’re not checked in. Tap a room when you arrive."}
         // Check out lives in the top bar now, on every page (Ed, 2026-10-30).
       />
+
+      <ProfileNudge />
 
       {/* Checked in: is this room booked now or later today? (Ed, 2026-12-20.) Using a room isn't
           reserving it, so say so before anyone has to be asked to move. */}

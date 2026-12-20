@@ -268,7 +268,7 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
               >
                 <span className="wall__frame">
                   {m.portrait ? (
-                    <Image src={m.portrait} alt={`${m.name}, ${m.role}`} fill sizes="(max-width: 860px) 33vw, 16vw" className="wall__photo" />
+                    <Image src={m.portrait} alt={`${m.name}, ${m.role}`} fill sizes="(max-width: 860px) 33vw, 16vw" className="wall__photo" unoptimized={m.portrait.startsWith("http")} />
                   ) : (
                     <span className="wall__initials" aria-hidden>
                       {initials(m.name)}

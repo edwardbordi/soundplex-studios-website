@@ -350,7 +350,7 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
       <p className={sectionNote}>Who sees you, and where. Change these any time.</p>
       <div className="mt-5 grid gap-3">
         <Toggle on={f.show_me} onChange={(v) => set("show_me", v)} title="Show me to other members" note="When you check in, other members see you’re in the building." />
-        <Toggle on={f.on_wall} onChange={(v) => set("on_wall", v)} title="OK to feature me on the public wall" note="George may add your portrait, role, line about you, offer and what you’re looking for to the Connection Wall on the website. Never your contact details." />
+        <Toggle on={f.on_wall} onChange={(v) => set("on_wall", v)} title="Ask to be on the public wall" note="Your portrait, role, line about you, offer and what you’re looking for, on the Connection Wall on the website. George approves it first. Never your contact details." />
       </div>
 
       {/* Messages (Ed, 2026-10-30): who can message me, plus my allowed and blocked lists.
@@ -818,11 +818,11 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
             </svg>
           </span>
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-(--mx-gold-text)">{f.on_wall ? "Public on the website" : "Not on the wall"}</p>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-(--mx-gold-text)">{f.on_wall ? "Asked to be on the wall" : "Not on the wall"}</p>
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-(--mx-soft)">
               {f.on_wall
-                ? "George may feature you on the website’s Connection Wall. Your photo, role, name, line about you, what you offer and what you’re looking for are public there. Never your contact details."
-                : "Only shown if you turn on “OK to feature me on the public wall” in Privacy."}
+                ? "Once George approves, you’re on the website’s Connection Wall: your photo, role, name, line about you, what you offer and what you’re looking for. Never your contact details."
+                : "Only shown if you turn on “Ask to be on the public wall” in Privacy, and George approves."}
             </p>
           </div>
         </div>
@@ -972,7 +972,7 @@ function PhotoSlot({
 }
 
 /** The member's photo, or their initial on gold. A plain <img>: it lives in Supabase storage. */
-function Avatar({ url, name, size }: { url: string; name: string; size: number }) {
+export function Avatar({ url, name, size }: { url: string; name: string; size: number }) {
   if (url) {
     // eslint-disable-next-line @next/next/no-img-element -- member photo from Supabase storage (not a site asset)
     return <img src={url} alt="" width={size} height={size} className="h-full w-full object-cover" />;
@@ -984,7 +984,7 @@ function Avatar({ url, name, size }: { url: string; name: string; size: number }
   );
 }
 
-function Toggle({ on, onChange, title, note }: { on: boolean; onChange: (v: boolean) => void; title: string; note: string }) {
+export function Toggle({ on, onChange, title, note }: { on: boolean; onChange: (v: boolean) => void; title: string; note: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex items-start gap-3 rounded-[6px] border border-(--mx-line) bg-(--mx-panel) p-4 text-left transition-colors hover:border-(--mx-line-strong)">
       <span className={`relative mt-0.5 h-6 w-10 shrink-0 rounded-[4px] transition-colors ${on ? "bg-[#d4a030]" : "bg-(--mx-line-strong)"}`} aria-hidden>

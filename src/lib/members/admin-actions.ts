@@ -98,6 +98,8 @@ export async function inviteMember(form: FormData): Promise<MembersResult> {
   const first = String(form.get("first_name") ?? "").trim().slice(0, 60);
   const last = String(form.get("last_name") ?? "").trim().slice(0, 60);
   const role = String(form.get("role") ?? "").trim().slice(0, 80);
+  // Phone (Ed, 2026-12-21): members-only contact detail; the member can change it in the wizard.
+  const phone = String(form.get("phone") ?? "").trim().slice(0, 32) || null;
   if (!EMAIL_RE.test(email)) return { ok: false, error: "That email doesn’t look right." };
   if (!first) return { ok: false, error: "Add their first name." };
 
@@ -107,7 +109,7 @@ export async function inviteMember(form: FormData): Promise<MembersResult> {
   // Already a member (maybe paused)? Re-activate instead of inviting twice.
   const { data: existing } = await admin.from("members").select("id, status").eq("email", email).maybeSingle();
   if (existing) {
-    await admin.from("members").update({ status: "active", first_name: first, last_name: last, role }).eq("id", existing.id);
+    await admin.from("members").update({ status: "active", first_name: first, last_name: last, role, ...(phone ? { phone } : {}) }).eq("id", existing.id);
     revalidatePath("/admin/collective");
     return { ok: true, message: `${first} was already on the list. Their membership is active.` };
   }
@@ -126,6 +128,7 @@ export async function inviteMember(form: FormData): Promise<MembersResult> {
     first_name: first,
     last_name: last,
     role,
+    phone,
     status: "active",
     invited_by: invitedBy,
   });
@@ -145,6 +148,31 @@ export async function setMemberStatus(id: string, status: "active" | "paused"): 
   if (status === "paused") await admin.from("check_ins").delete().eq("member_id", id);
   revalidatePath("/admin/collective");
   return { ok: true };
+}
+
+/**
+ * George's decision on a member's request to be on the public Connection Wall (Ed, 2026-12-21:
+ * "george must approve first"). Approved = they show on the wall straight from their own profile
+ * (portrait, name, role, line, offer, looking), within a few minutes. 'pending' puts it back in
+ * the queue (an undo). Only for members who asked (on_wall); members can't set wall_review.
+ */
+export async function reviewWall(id: string, decision: "approved" | "declined" | "pending"): Promise<MembersResult> {
+  await studio.requireAdmin();
+  if (!membersAdminConfigured()) return { ok: false, error: "The members database isn’t connected yet." };
+  const admin = membersAdmin();
+  const { data: m } = await admin.from("members").select("first_name, email, on_wall").eq("id", id).maybeSingle();
+  if (!m) return { ok: false, error: "Couldn’t find that member." };
+  if (decision === "approved" && !m.on_wall) return { ok: false, error: `${m.first_name || m.email} hasn’t asked to be on the wall.` };
+  const { error } = await admin.from("members").update({ wall_review: decision === "pending" ? null : decision }).eq("id", id);
+  if (error) return { ok: false, error: /wall_review/.test(error.message) ? "Run the member onboarding migration first (20261221000001)." : error.message };
+  revalidatePath("/admin/collective");
+  revalidatePath("/");
+  revalidatePath("/membership");
+  const who = m.first_name || m.email;
+  return {
+    ok: true,
+    message: decision === "approved" ? `${who} is on the public wall.` : decision === "declined" ? `${who} won’t be on the wall.` : `${who} is back in the queue.`,
+  };
 }
 
 export async function removeMember(id: string): Promise<MembersResult> {

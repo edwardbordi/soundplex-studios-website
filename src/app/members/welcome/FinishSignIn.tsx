@@ -134,9 +134,10 @@ export default function FinishSignIn() {
         <h1 className="page-head__title">
           Welcome. <em>Choose a password.</em>
         </h1>
-        <p className="page-head__lede">From now on you sign in with your email and this password. Next, you’ll add your photo and a line about you.</p>
+        <p className="page-head__lede">From now on you sign in with your email and this password. Next, a short welcome walks you through your profile.</p>
         <div className="mt-10">
-          <ProfileForm mode="reset" next="/members/settings?tab=profile&welcome=1" submitLabel="Continue" />
+          {/* Then the new-member wizard (Ed, 2026-12-21); /members sends anyone not onboarded there too. */}
+          <ProfileForm mode="reset" next="/members/start" submitLabel="Continue" />
         </div>
       </>
     );
