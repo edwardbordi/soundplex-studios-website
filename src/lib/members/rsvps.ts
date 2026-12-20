@@ -4,24 +4,34 @@ import { useSyncExternalStore } from "react";
 import { setSession } from "../venue/session";
 
 /**
- * A member's RSVPs (this browser for now; the "real RSVPs" step moves them into the database).
+ * RSVPs on this device, kept in step with HighLevel (Ed, 2026-12-19).
  *
- * Each RSVP keeps when the production ENDS (Ed, 2026-11-24: "My RSVPs" in the avatar menu said 6,
- * counting ones long past). So the count is upcoming only, and anything that ended over a day ago
- * drops off on its own. Older saves were bare ids: a sample's id carries its date
- * ("sample-2026-11-25-…"), which is used; a bare id with no date is kept and counted as upcoming.
+ * Real productions (from the rooms' HighLevel calendars) carry `rsvp.key` (room@startMs). Their
+ * RSVPs live in HighLevel (lib/highlevel/rsvp.ts, via /api/rsvp); this store is the browser's
+ * copy: a signed-in member's list is loaded from the server on each visit (loadServerRsvps), so it
+ * follows them to any device; a visitor's own RSVPs are remembered here so the page can say
+ * "You're going". Sample productions (no `rsvp`) still RSVP locally, by id, as before.
+ *
+ * Each entry keeps when the production ENDS, so "My RSVPs" counts upcoming ones only and long-past
+ * ones drop off by themselves (Ed, 2026-11-24).
  */
 
 const KEY = "sp-member-rsvps";
 const EVENT = "sp-member-rsvps";
 const KEEP_AFTER_END_MS = 24 * 60 * 60 * 1000;
 
-type Rsvp = { id: string; end?: number };
+/** appt: the HighLevel appointment a visitor booked from this browser (so it can be re-checked). */
+type Rsvp = { id: string; end?: number; party?: number; real?: boolean; appt?: string };
+type Rsvpable = { id: string; end: Date; rsvp?: { key: string; admission: string; going?: number } };
 
 let cache: Rsvp[] | null = null;
 let idsCache: string[] = [];
+/** Latest "N going" per key from the server, so a count moves the moment you RSVP. */
+let counts: Record<string, number> = {};
 
 function endFromId(id: string): number | undefined {
+  const real = id.match(/@(\d{12,14})$/);
+  if (real) return Number(real[1]) + 3 * 3_600_000; // until the page tells us the real end
   const m = id.match(/(\d{4}-\d{2}-\d{2})/);
   return m ? Date.parse(`${m[1]}T23:59:59`) : undefined;
 }
@@ -34,10 +44,13 @@ function read(): Rsvp[] {
   } catch {}
   const list: Rsvp[] = (Array.isArray(raw) ? raw : [])
     .map((x): Rsvp | null =>
-      typeof x === "string" ? { id: x, end: endFromId(x) } : x && typeof x.id === "string" ? { id: x.id, end: typeof x.end === "number" ? x.end : undefined } : null,
+      typeof x === "string"
+        ? { id: x, end: endFromId(x) }
+        : x && typeof x.id === "string"
+          ? { id: x.id, end: typeof x.end === "number" ? x.end : undefined, party: typeof x.party === "number" ? x.party : undefined, real: x.real === true, appt: typeof x.appt === "string" ? x.appt : undefined }
+          : null,
     )
     .filter((x): x is Rsvp => x !== null)
-    // Long over: gone.
     .filter((x) => x.end === undefined || x.end > Date.now() - KEEP_AFTER_END_MS);
   cache = list;
   idsCache = list.map((x) => x.id);
@@ -56,6 +69,9 @@ function write(list: Rsvp[]) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/** What a production is RSVP'd under: its session key when it's real, else its id (samples). */
+export const rsvpIdOf = (e: { id: string; rsvp?: { key: string } }) => e.rsvp?.key ?? e.id;
+
 /** How many RSVPs are still to come (not yet ended). What "My RSVPs" shows. */
 export function upcomingRsvpCount(): number {
   const now = Date.now();
@@ -72,34 +88,110 @@ const getIds = () => {
   return idsCache;
 };
 
-/** The ids you've RSVP'd to (for "Going" marks and filters). */
+/** The ids/keys you've RSVP'd to (for "Going" marks and filters). Compare with rsvpIdOf(e). */
 export function useRsvps(): string[] {
   return useSyncExternalStore(subscribe, getIds, () => EMPTY);
 }
 
-/** RSVP or un-RSVP; `end` is when the production ends, so it stops counting once it's over. */
-export function toggleRsvp(id: string, end?: Date | number) {
+/** "N going" for a real production: the latest the server told us, else what the page loaded with. */
+export function useGoing(e: { rsvp?: { key: string; going?: number } }): number | undefined {
+  const key = e.rsvp?.key;
+  const n = useSyncExternalStore(
+    subscribe,
+    () => (key ? counts[key] : undefined),
+    () => undefined,
+  );
+  return n ?? e.rsvp?.going;
+}
+
+let loaded: Promise<void> | null = null;
+/**
+ * Bring this browser's RSVPs in line with HighLevel (once per page load). A signed-in member:
+ * their list from the server. A visitor: each real RSVP they made here is re-checked by its
+ * appointment id, so one cancelled from the email's link stops saying "You're going"
+ * (Ed, 2026-12-19). One from before ids were kept can't be checked, so it's dropped.
+ */
+export function loadServerRsvps(): Promise<void> {
+  const mine = read().filter((x) => x.id.includes("@"));
+  const check = mine.map((x) => x.appt).filter((x): x is string => Boolean(x));
+  loaded ??= fetch(`/api/rsvp${check.length ? `?check=${check.join(",")}` : ""}`, { cache: "no-store" })
+    .then((r) => r.json())
+    .then((j: { member?: boolean; rsvps?: { key: string; party: number }[]; live?: string[] }) => {
+      const samples = read().filter((x) => !x.id.includes("@"));
+      if (j.member) {
+        const server = (j.rsvps ?? []).map((r): Rsvp => ({ id: r.key, end: endFromId(r.key), party: r.party, real: true }));
+        // The server is the record for real sessions; samples stay as they were.
+        write([...samples, ...server]);
+        return;
+      }
+      const live = new Set(j.live ?? []);
+      const kept = read().filter((x) => !x.id.includes("@") || (x.appt && live.has(x.appt)));
+      if (kept.length !== read().length) write(kept);
+    })
+    .catch(() => {});
+  return loaded;
+}
+
+export type RsvpPerson = { firstName: string; lastName?: string; email: string; phone: string; smsConsent?: boolean; typoConfirmed?: boolean };
+export type RsvpOutcome = { ok: true; going?: number } | { ok: false; error: string; field?: string; suggestion?: string; full?: boolean };
+
+/**
+ * RSVP (or un-RSVP) to a production. Real ones go to /api/rsvp (a signed-in member books as
+ * themselves; a visitor passes `person`); samples just toggle here. Optimistic: the mark changes
+ * at once and goes back if the server says no.
+ */
+export async function toggleRsvp(e: Rsvpable, opts: { party?: number; person?: RsvpPerson } = {}): Promise<RsvpOutcome> {
+  const id = rsvpIdOf(e);
   const cur = read();
-  const endMs = end instanceof Date ? end.getTime() : end;
-  write(cur.some((x) => x.id === id) ? cur.filter((x) => x.id !== id) : [...cur, { id, end: endMs ?? endFromId(id) }]);
+  const going = cur.some((x) => x.id === id);
+  const end = e.end.getTime();
+
+  if (!e.rsvp) {
+    write(going ? cur.filter((x) => x.id !== id) : [...cur, { id, end }]);
+    return { ok: true };
+  }
+
+  const party = opts.party ?? 1;
+  write(going ? cur.filter((x) => x.id !== id) : [...cur.filter((x) => x.id !== id), { id, end, party, real: true }]);
+  try {
+    const res = await fetch("/api/rsvp", {
+      method: going ? "DELETE" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(going ? { key: id } : { key: id, party, page: location.pathname, ...(opts.person ?? {}) }),
+    });
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; going?: number; error?: string; field?: string; suggestion?: string; full?: boolean; appointmentId?: string };
+    if (!j.ok) {
+      write(cur); // put it back
+      return { ok: false, error: j.error ?? "Couldn't save that just now.", field: j.field, suggestion: j.suggestion, full: j.full };
+    }
+    // Keep the appointment id, so a later visit can check it's still on (cancelled by email?).
+    if (!going && j.appointmentId) write(read().map((x) => (x.id === id ? { ...x, appt: j.appointmentId } : x)));
+    if (typeof j.going === "number") {
+      counts = { ...counts, [id]: j.going };
+      window.dispatchEvent(new Event(EVENT));
+    }
+    return { ok: true, going: j.going };
+  } catch {
+    write(cur);
+    return { ok: false, error: "No connection. Try again." };
+  }
 }
 
 /**
- * Drop RSVPs to productions that aren't on the calendar any more (cancelled, or a sample week that
- * was replaced), so "My RSVPs" and the Calendar's "Going" always agree (Ed, 2026-11-24: 2 vs 1).
- * `events` is what the members area has loaded; only RSVPs inside its time span are checked, so
- * one further out than the calendar reaches is left alone.
+ * Drop local RSVPs to SAMPLE productions that aren't on the calendar any more, so "My RSVPs" and
+ * the Calendar's "Going" agree (Ed, 2026-11-24). Real ones are HighLevel's to keep or drop; their
+ * end time is filled in from the page.
  */
-export function reconcileRsvps(events: { id: string; start: Date; end: Date }[]) {
+export function reconcileRsvps(events: { id: string; start: Date; end: Date; rsvp?: { key: string } }[]) {
   if (!events.length) return;
-  const known = new Set(events.map((e) => e.id));
+  const known = new Set(events.map(rsvpIdOf));
   const last = Math.max(...events.map((e) => e.end.getTime()));
   const cur = read();
-  const kept = cur.filter((x) => known.has(x.id) || (x.end !== undefined && x.end > last));
-  // Fill in an end time for any kept RSVP that didn't have one (older saves).
-  const ends = new Map(events.map((e) => [e.id, e.end.getTime()]));
-  const filled = kept.map((x) => (x.end === undefined && ends.has(x.id) ? { ...x, end: ends.get(x.id) } : x));
-  if (filled.length !== cur.length || filled.some((x, i) => x.end !== cur[i]?.end)) write(filled);
+  const ends = new Map(events.map((e) => [rsvpIdOf(e), e.end.getTime()]));
+  const kept = cur
+    .filter((x) => x.real || x.id.includes("@") || known.has(x.id) || (x.end !== undefined && x.end > last))
+    .map((x) => (ends.has(x.id) && x.end !== ends.get(x.id) ? { ...x, end: ends.get(x.id) } : x));
+  if (kept.length !== cur.length || kept.some((x, i) => x.end !== cur[i]?.end)) write(kept);
   else syncRsvpCount();
 }
 

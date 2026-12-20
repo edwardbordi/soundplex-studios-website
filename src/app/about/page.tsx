@@ -14,7 +14,7 @@ import ParkingPopover from "./ParkingPopover";
 /** George's reel, in his GHL media library. */
 const REEL_SRC = "https://assets.cdn.filesafe.space/dPsv4bKyPW2sZ8hNlNFN/media/6ae26a1136aa4a07e8376736.mp4";
 import { buildPageMetadata, breadcrumbJsonLd } from "../../lib/seo";
-import { SITE_NAME, PHONE_DISPLAY, PHONE_TEL, LOCATION, HOURS_TEXT } from "../../lib/site-config";
+import { SITE_NAME, PHONE_DISPLAY, PHONE_TEL, LOCATION, HOURS_TEXT, HOURS_SUNDAY } from "../../lib/site-config";
 
 /**
  * /about — upgraded 2026-10-28 (Ed: "I like the about on his existing site, let's use most of
@@ -330,6 +330,7 @@ export default function AboutPage() {
                   <div className="py-5">
                     <dt className="text-[11.5px] uppercase tracking-[0.18em] text-white/45">Hours</dt>
                     <dd className="mt-1.5 font-[family-name:var(--font-poppins)] text-[17px] text-white">{HOURS_TEXT}</dd>
+                    <dd className="mt-1 text-[14px] text-white/55">{HOURS_SUNDAY}</dd>
                     <dd className="mt-2.5"><OpenNow /></dd>
                   </div>
                   {PHONE_DISPLAY && (

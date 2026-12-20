@@ -5,6 +5,8 @@ import { pushDataLayerEvent } from "./AnalyticsBeacon";
 import ForwardArrow from "./ForwardArrow";
 import { formatPhone } from "../../lib/phone";
 import { SITE_TIMEZONE } from "../../lib/site-config";
+import { MEMBER_HOURS } from "../../lib/events/constants";
+import { loadMyBookings } from "../../lib/members/bookings";
 import { SMS_CONSENT_LEAD } from "../../lib/sms-consent";
 
 /**
@@ -308,6 +310,13 @@ export function RoomBookFlow({
   const fits = (all: Set<number>, s: string) => {
     const t = Date.parse(s);
     for (let h = 1; h < hours; h++) if (!all.has(t + h * 3_600_000)) return false;
+    // …and it's inside members' hours (Ed, 2026-12-19: an 8 PM start was offered). The room
+    // calendars' own hours can differ; the building's win: Mon–Sat 9–8, Sunday 12–9 (members).
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", { timeZone: SITE_TIMEZONE, weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(new Date(t)).map((p) => [p.type, p.value]),
+    );
+    const open = MEMBER_HOURS[["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday)];
+    if (!open || Number(parts.hour) < open[0] || Number(parts.hour) + hours > open[1]) return false;
     return true;
   };
   const allStarts = new Set((days ?? []).flatMap((d) => d.slots.map((s) => Date.parse(s))));
@@ -327,7 +336,9 @@ export function RoomBookFlow({
       const d = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; taken?: boolean };
       if (d.ok) {
         pushDataLayerEvent("ask_room_booked", { page: path, room });
-        onDone(`Booked: ${roomName}, ${whenLabel(slot)} to ${endLabel} (${hours} hours). The confirmation is on its way to your email.`);
+        void loadMyBookings(true); // so "Your booking" / "My bookings" pick it up without a reload
+        // Member bookings are paid at the member rate; George invoices them (Ed, 2026-12-19).
+        onDone(`Reserved: ${roomName}, ${whenLabel(slot)} to ${endLabel} (${hours} hours). Your confirmation is on its way by email, and George will send the invoice at the member rate.`);
         return;
       }
       setErr(d.error ?? "Couldn’t book it just now.");
@@ -380,6 +391,11 @@ export function RoomBookFlow({
       {room && days && !slot && (
         <div>
           <div className="text-[12px] text-white/50">Start time (Eastern)</div>
+          {/* The bot can't see the calendar, so say plainly what this list is (Ed, 2026-12-19:
+              asked for 2 PM, it was taken, and nothing said so). */}
+          {usable.length > 0 && (
+            <div className="mt-0.5 text-[12px] text-white/45">Only open times are shown. If the time you wanted isn’t here, it’s already taken.</div>
+          )}
           {usable.length === 0 ? (
             <div className="mt-1.5 text-[12.5px] text-white/60">No {hours}-hour openings in the next two weeks. Try fewer hours, or text George.</div>
           ) : (

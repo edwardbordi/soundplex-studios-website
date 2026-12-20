@@ -55,6 +55,14 @@ export interface VenueEvent {
   hostNote?: string;
   /** A made-up sample (never a page, never sent anywhere). */
   sample?: boolean;
+  /** Real RSVPs / tickets (HighLevel productions only): see CalItem.rsvp. */
+  rsvp?: CalItem["rsvp"];
+  /** The other rooms it uses at the same time (see mergeTwins). */
+  alsoRooms?: string[];
+  /** This is the second room's copy of a two-room production (its first copy's id): room views only. */
+  twinOf?: string;
+  /** The signed-in member's own room booking (members area only; lib/members/bookings.ts). */
+  mine?: boolean;
 }
 
 /** Keep in step with content/rooms/*.mdx (name, hero image, capacity). */
@@ -107,8 +115,44 @@ export const MEMBERS = [
   { name: "Marcus", last: "Hill", role: "Bassist", photo: "/wall/marcus-1.jpg" },
 ];
 
+/** Where it is, in words: "Studio A", or "Studio A + SoundLounge" when it uses two rooms. */
+export const roomsName = (e: { room: string; alsoRooms?: string[] }) => [e.room, ...(e.alsoRooms ?? [])].map((r) => roomOf(r).name).join(" + ");
+
+/**
+ * One production in two rooms at once (Voorhees: Studio A + SoundLounge) is two bookings in
+ * HighLevel, one per room calendar. Lists should show it ONCE (Ed, 2026-12-19), but each room's
+ * timeline should still show it busy. So the first room's copy carries both rooms (alsoRooms,
+ * for "Studio A + SoundLounge"), and the other copies become `ambient`: on the room timelines and
+ * floor plan, not in lists, the month or the "next up" board (which already skip ambient items).
+ */
+function mergeTwins(events: VenueEvent[]): VenueEvent[] {
+  const order = (r: string) => ROOMS.findIndex((x) => x.id === r);
+  const groups = new Map<string, VenueEvent[]>();
+  for (const e of events) {
+    if (e.visibility === "private" || e.sample || e.ambient) continue;
+    const k = `${e.title}|${e.start.getTime()}|${e.end.getTime()}`;
+    groups.set(k, [...(groups.get(k) ?? []), e]);
+  }
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    g.sort((a, b) => order(a.room) - order(b.room));
+    g[0].alsoRooms = g.slice(1).map((x) => x.room);
+    for (const twin of g.slice(1)) {
+      twin.ambient = true;
+      twin.twinOf = g[0].id;
+      // One headcount: RSVPs from either room's copy go to the first room's RSVP calendar.
+      if (g[0].rsvp) twin.rsvp = g[0].rsvp;
+    }
+  }
+  return events;
+}
+
 /** George's real calendar (from the server) → What's On events. */
 export function fromCalItems(items: CalItem[]): VenueEvent[] {
+  return mergeTwins(fromCalItemsRaw(items));
+}
+
+function fromCalItemsRaw(items: CalItem[]): VenueEvent[] {
   return items.map((e) => ({
     id: e.id,
     title: e.title,
@@ -124,6 +168,7 @@ export function fromCalItems(items: CalItem[]): VenueEvent[] {
     ...(e.slug ? { slug: e.slug } : {}),
     ...(e.hostNote ? { hostNote: e.hostNote } : {}),
     ...(e.sample ? { sample: true } : {}),
+    ...(e.rsvp ? { rsvp: e.rsvp } : {}),
   }));
 }
 

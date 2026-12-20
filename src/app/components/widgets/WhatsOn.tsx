@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { MEMBERS, ROOMS, catOf, eventsAround, fromCalItems, ics, roomOf, ticketPrice, type VenueEvent } from "../../../lib/venue/data";
+import { MEMBERS, ROOMS, catOf, eventsAround, fromCalItems, ics, roomOf, roomsName, ticketPrice, type VenueEvent } from "../../../lib/venue/data";
 import { bookRoom, buyTickets, cleanName, setSession, useVenueSession } from "../../../lib/venue/session";
 import { membersConfigured } from "../../../lib/members/env";
 import type { CalItem } from "../../../lib/events/constants";
@@ -16,6 +16,7 @@ import RoomPicker from "./RoomPicker";
 import ForwardArrow from "../ForwardArrow";
 import FilterMenu from "./FilterMenu";
 import Check from "./Check";
+import RsvpPanel from "./RsvpPanel";
 import CalTipLayer, { hideTip, showTip } from "./CalTip";
 
 /**
@@ -576,13 +577,13 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
               </div>
               <div className="flex gap-3">
                 <dt className="w-16 text-white/45">Where</dt>
-                <dd>{roomOf(open.room).name}</dd>
+                <dd>{roomsName(open)}</dd>
               </div>
               {!locked(open) && open.price && (
                 <div className="flex gap-3">
                   <dt className="w-16 text-white/45">Cost</dt>
                   <dd>
-                    {member && /\$/.test(open.price) ? (
+                    {member && /\$/.test(open.price) && !open.rsvp ? (
                       <>
                         <s className="text-white/40">{open.price}</s> <span className="font-semibold text-[#d4a030]">{ticketPrice(open, true)}</span>{" "}
                         <span className="text-white/55">member price</span>
@@ -625,7 +626,16 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
               </>
             )}
             <div className="mt-6 flex flex-wrap gap-2">
-              {!locked(open) && (
+              {!locked(open) && open.rsvp && (
+                <>
+                  {/* A real production: RSVP or ticket into HighLevel (Ed, 2026-12-19). */}
+                  <RsvpPanel e={open} member={Boolean(member && membersConfigured())} onDone={(m) => say(m)} />
+                  <button type="button" onClick={() => download(open)} className="rounded-[4px] border border-white/20 px-5 py-2.5 text-[14px] font-semibold hover:border-white/50">
+                    Add to calendar
+                  </button>
+                </>
+              )}
+              {!locked(open) && !open.rsvp && (
                 <>
                   {/\$/.test(open.price) ? (
                     <button
@@ -809,11 +819,11 @@ function ListView({
                       </span>
                       <span className="mt-0.5 block truncate text-[12.5px] text-white/40">
                         <span className="max-sm:hidden">{c.name} · </span>
-                        {roomOf(e.room).name} · until {fmtTime(e.end)}
+                        {roomsName(e)} · until {fmtTime(e.end)}
                         {!locked(e) && e.price && <span className="sm:hidden"> · {e.price}</span>}
                       </span>
                     </span>
-                    <span className="w-20 shrink-0 text-right text-[13.5px] tabular-nums text-white/60 max-sm:hidden">{locked(e) ? "" : member && /\$/.test(e.price) ? <span className="text-[#d4a030]">{ticketPrice(e, true)}</span> : e.price}</span>
+                    <span className="w-20 shrink-0 text-right text-[13.5px] tabular-nums text-white/60 max-sm:hidden">{locked(e) ? "" : member && /\$/.test(e.price) && !e.rsvp ? <span className="text-[#d4a030]">{ticketPrice(e, true)}</span> : e.price}</span>
                   </button>
                 </li>
               );
@@ -1040,7 +1050,7 @@ function MonthView({
                   <span className="w-28 text-[13px] tabular-nums text-white/60">{fmtRange(e)}</span>
                   <span className="flex-1 text-[15px]">{title(e)}</span>
                   {locked(e) && <Lock />}
-                  <span className="text-[13px] text-white/50">{roomOf(e.room).name}</span>
+                  <span className="text-[13px] text-white/50">{roomsName(e)}</span>
                 </button>
               </li>
             ))}

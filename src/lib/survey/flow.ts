@@ -67,15 +67,18 @@ export const PATHS: Path[] = [
       { id: "room", kind: "single", label: "Which room?", help: "Podcasts go in any of them — pick a favorite, or let us set up wherever is free.", options: ROOMS },
       { id: "use", kind: "single", label: "What’s it for?", options: USES },
       // George (2026-11-02): a booking needs a time slot, not just a day — "I was not prompted to add a
-      // time slot". So the day is required, then a start time. Hours (George, 2026-11-23): Monday to
-      // Saturday 12–8pm, closed Sunday; the last start is 6pm so two hours end by closing.
-      { id: "date", kind: "date", label: "Which day?", help: "Monday to Saturday. We’re closed Sunday." },
+      // time slot". So the day is required, then a start time. Hours (George, 2026-12-18): Monday to
+      // Saturday 9am–8pm; Sundays are for members. The last start is 6pm so two hours end by closing.
+      { id: "date", kind: "date", label: "Which day?", help: "Monday to Saturday. Sundays are for members." },
       {
         id: "time",
         kind: "single",
         label: "What time would you start?",
-        help: "Open Monday to Saturday, 12pm to 8pm.",
+        help: "Open Monday to Saturday, 9am to 8pm.",
         options: [
+          { value: "09:00", label: "9:00 am" },
+          { value: "10:00", label: "10:00 am" },
+          { value: "11:00", label: "11:00 am" },
           { value: "12:00", label: "12:00 pm" },
           { value: "13:00", label: "1:00 pm" },
           { value: "14:00", label: "2:00 pm" },
@@ -85,7 +88,7 @@ export const PATHS: Path[] = [
           { value: "18:00", label: "6:00 pm" },
           { value: "other", label: "A different time" },
         ],
-        other: { placeholder: "e.g. 12:30 pm" },
+        other: { placeholder: "e.g. 9:30 am" },
       },
       {
         id: "duration",

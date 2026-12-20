@@ -37,9 +37,11 @@ export const PREVIEW_CHROME = false; // off since 2026-11-19: the Black Friday e
  * (src/lib/events/samples.ts) so the board, the calendar and the room timeline have something
  * on while George's real calendar is still to come. Samples never get pages, never go in the
  * sitemap or to Google, and a small note on the page says they're samples.
- * WHEN THE REAL EVENTS ARE IN: set this to false (and you can delete samples.ts).
+ * They switch OFF by themselves once the rooms' HighLevel calendars are connected
+ * (ROOM_CALENDAR_IDS set, Ed 2026-12-18): from then on the calendar is George's real bookings.
+ * Server-only value: pass it to widgets as a prop, never read it in a client component.
  */
-export const SHOW_SAMPLE_EVENTS = true;
+export const SHOW_SAMPLE_EVENTS = !process.env.ROOM_CALENDAR_IDS;
 
 /**
  * The walkthrough video: whoever built the site explaining what this preview is
@@ -85,20 +87,23 @@ export const PREVIEW_SCORES = {
 export const SITE_TIMEZONE = "America/New_York";
 
 /**
- * Opening hours, in SITE_TIMEZONE. George, 2026-11-23: Monday – Saturday, 12 PM – 8 PM, closed
- * Sunday, until the township approves longer hours. HOURS_SPEC drives "Open now · until 8 PM"
- * (lib/hours.ts); HOURS_ROWS is the same week written for people. Change both together, and
- * the copies in HOURS_TEXT, HomeView's JSON-LD and the survey's start times (lib/survey/flow.ts).
+ * Opening hours, in SITE_TIMEZONE. George, 2026-12-18/19 (his answers in the bookings sheet):
+ * Monday – Saturday, 9 AM – 8 PM, and Sundays open to members only, 12 PM – 9 PM (members'
+ * hours live in events/constants MEMBER_HOURS). HOURS_SPEC is the PUBLIC week: it drives "Open now · until 8 PM" (lib/hours.ts)
+ * and the JSON-LD, so Sunday isn't in it. HOURS_ROWS is the same week written for people. Change
+ * them together, with HOURS_TEXT / HOURS_SUNDAY and the survey's start times (lib/survey/flow.ts).
  */
 export const HOURS_SPEC = [
-  { days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], opens: "12:00", closes: "20:00" },
+  { days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], opens: "09:00", closes: "20:00" },
 ];
 export const HOURS_ROWS = [
-  { days: "Mon–Sat", time: "12 PM – 8 PM" },
-  { days: "Sun", time: "Closed" },
+  { days: "Mon–Sat", time: "9 AM – 8 PM" },
+  { days: "Sun", time: "Members, 12 – 9 PM" },
 ];
-/** The hours in a sentence, for About and Contact. */
-export const HOURS_TEXT = "Monday to Saturday, 12 PM to 8 PM";
+/** The hours in a sentence, for About, Contact and the Ask bot. */
+export const HOURS_TEXT = "Monday to Saturday, 9 AM to 8 PM";
+/** Sundays, in a sentence (George, 2026-12-19: members only, 12 PM to 9 PM). */
+export const HOURS_SUNDAY = "Sundays are open to members only, 12 PM to 9 PM.";
 
 /** One-line description used as the default meta description + OG description. */
 export const SITE_DESCRIPTION =

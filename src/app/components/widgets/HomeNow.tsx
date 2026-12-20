@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 import ForwardArrow from "../ForwardArrow";
-import { catOf, eventsAround, fromCalItems, roomOf, type VenueEvent } from "../../../lib/venue/data";
+import { catOf, eventsAround, fromCalItems, roomsName, type VenueEvent } from "../../../lib/venue/data";
 import type { CalItem } from "../../../lib/events/constants";
 
 /**
@@ -61,7 +61,7 @@ export function HeroLive({ items, showSamples }: { items: CalItem[]; showSamples
       <span className="min-w-0">
         <span className="block font-[family-name:var(--font-poppins)] text-[10.5px] font-medium uppercase tracking-[0.18em] text-[#d4a030]">{label}</span>
         <span className="mt-0.5 block truncate font-[family-name:var(--font-poppins)] text-[15px] font-semibold text-white">{e.title}</span>
-        <span className="block text-[12.5px] text-white/60">{roomOf(e.room).name}{e.price ? ` · ${e.price}` : ""}</span>
+        <span className="block text-[12.5px] text-white/60">{roomsName(e)}{e.price ? ` · ${e.price}` : ""}</span>
       </span>
       <span className="ml-1 shrink-0 text-white/60 transition-colors group-hover:text-[#d4a030]"><ForwardArrow /></span>
     </Link>
@@ -100,7 +100,7 @@ export function ThisWeek({ items, showSamples }: { items: CalItem[]; showSamples
               </span>
               <span className="mt-4 flex items-center gap-2 text-[12px] text-white/55">
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: catOf(e.category).color }} />
-                {catOf(e.category).name} · {roomOf(e.room).name}
+                {catOf(e.category).name} · {roomsName(e)}
               </span>
               <span className="mt-1.5 font-[family-name:var(--font-poppins)] text-[16px] font-semibold leading-snug text-white transition-colors group-hover:text-[#d4a030]">{e.title}</span>
               <span className="mt-auto pt-4 text-[13px] text-white/60">{e.price || "Free"}</span>

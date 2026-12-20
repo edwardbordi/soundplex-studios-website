@@ -22,6 +22,7 @@ import ForwardArrow from "../ForwardArrow";
 import BackArrow from "../BackArrow";
 import Image from "next/image";
 import DatePicker from "./DatePicker";
+import { freeHoursFrom, freeStarts, type Busy } from "../../../lib/rooms/availability";
 import RangePicker from "./RangePicker";
 import SiteField from "./SiteField";
 import { CONTACT_FIELDS, PATHS, Q1, USES, pathById, type Option, type PathId, type Question, type RoomContext } from "../../../lib/survey/flow";
@@ -133,8 +134,42 @@ export default function Survey({ initialPath, initialAnswers, entry, rooms = [] 
   /* ── The room you're renting, once you've picked one (or a link picked it) ─────────────
      Every later step says so, offers only what that room is used for, and knows its size. */
   const room = path === "room" && typeof answers.room === "string" ? rooms.find((r) => r.slug === answers.room) : undefined;
+  /** When each room is taken (the rooms' HighLevel calendars), loaded once on the room path. */
+  const [busy, setBusy] = useState<Busy | null>(null);
+  useEffect(() => {
+    if (path !== "room" || busy) return;
+    let live = true;
+    fetch("/api/rooms/busy?days=120")
+      .then((r) => r.json())
+      .then((j: { busy?: Busy }) => live && setBusy(j.busy ?? {}))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [path, busy]);
   const roomStep = sequence.findIndex((s) => s.id === "room");
   const tailor = (q: Question): Question => {
+    // Start times: only the ones that room (or, "not sure", any room) is free for two hours that
+    // day, from the rooms' HighLevel calendars (Ed, 2026-12-19). "A different time" stays.
+    if (path === "room" && busy && q.id === "time" && q.kind === "single" && typeof answers.date === "string" && answers.date) {
+      const free = new Set(freeStarts(busy, typeof answers.room === "string" ? answers.room : undefined, answers.date));
+      const options = q.options.filter((o) => o.value === "other" || free.has(Number(o.value.slice(0, 2))));
+      return {
+        ...q,
+        options,
+        help: free.size
+          ? `When ${room ? room.ref : "a room"} is free that day, for at least two hours.`
+          : "Nothing's free for two hours that day. Go back and pick another day, or choose “A different time” and George will look.",
+      };
+    }
+    // How long: only lengths that fit before the next booking (or closing). "More than a day" and
+    // "I know exactly how many hours" stay; George looks at those himself.
+    if (path === "room" && busy && q.id === "duration" && q.kind === "single" && typeof answers.date === "string" && answers.date && typeof answers.time === "string" && /^\d{2}:00$/.test(answers.time)) {
+      const fits = freeHoursFrom(busy, typeof answers.room === "string" ? answers.room : undefined, answers.date, Number(answers.time.slice(0, 2)));
+      const need: Record<string, number> = { "2h": 2, "3-4h": 3, "half-day": 5, "full-day": 8 };
+      const options = q.options.filter((o) => need[o.value] === undefined || need[o.value] <= fits);
+      return { ...q, options, help: `Two hours minimum. ${room ? room.ref.replace(/^the /, "The ") : "A room"} is free for up to ${fits} hours from then.` };
+    }
     if (!room) return q;
     if (q.id === "use" && q.kind === "single") {
       const options = q.options.filter((o) => o.value === "other" || room.uses.includes(o.value));
@@ -525,8 +560,19 @@ export default function Survey({ initialPath, initialAnswers, entry, rooms = [] 
               {q.kind === "date" && (
                 <DatePicker
                   value={typeof v === "string" ? v : ""}
-                  onChange={(d) => setText(q.id, d)}
+                  onChange={(d) => {
+                    setText(q.id, d);
+                    // A start time picked for another day may not be free on this one.
+                    if (q.id === "date" && answers.time && answers.time !== "other")
+                      setAnswers((a) => {
+                        const n = { ...a };
+                        delete n.time;
+                        return n;
+                      });
+                  }}
                   label={q.label}
+                  /* Room path: Sundays and days with no two free hours in that room can't be picked. */
+                  isDisabled={path === "room" && busy && q.id === "date" ? (k) => freeStarts(busy, typeof answers.room === "string" ? answers.room : undefined, k).length === 0 : undefined}
                   preview={{
                     ...(room ? { roomName: room.name, image: room.image, imageAlt: room.imageAlt } : {}),
                     ...(typeof answers.use === "string"

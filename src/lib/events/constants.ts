@@ -67,8 +67,10 @@ export const KIND_COLORS: Record<string, string> = {
   other: "#a3a3a3",
 };
 
-/** Opening hours (George, 2026-11-23: Monday–Saturday, 12 PM–8 PM; see site-config HOURS_SPEC). 0 = Sunday. null = closed. */
-export const HOURS: Record<number, [number, number] | null> = { 0: null, 1: [12, 20], 2: [12, 20], 3: [12, 20], 4: [12, 20], 5: [12, 20], 6: [12, 20] };
+/** Public opening hours (George, 2026-12-18: Monday–Saturday, 9 AM–8 PM; Sundays members only; see site-config HOURS_SPEC). 0 = Sunday. null = closed to the public. */
+export const HOURS: Record<number, [number, number] | null> = { 0: null, 1: [9, 20], 2: [9, 20], 3: [9, 20], 4: [9, 20], 5: [9, 20], 6: [9, 20] };
+/** Members' hours: the public week plus Sunday, 12 PM–9 PM (George, 2026-12-19). For member room booking. */
+export const MEMBER_HOURS: Record<number, [number, number] | null> = { ...HOURS, 0: [12, 21] };
 
 export type Visibility = "public" | "members" | "private";
 
@@ -101,7 +103,19 @@ export type CalItem = {
   closed?: boolean;
   /** A made-up sample (samples.ts) — never has a page, never goes to search engines. */
   sample?: boolean;
+  /**
+   * RSVPs (HighLevel room calendars only, Ed 2026-12-19). Present when people can sign up:
+   * the session's key (room@startMs, the same on the RSVP calendar), how people get in,
+   * how many are going (from the room's RSVP calendar) and how many fit.
+   */
+  rsvp?: { key: string; admission: "rsvp" | "ticket"; going?: number; capacity: number; ticketUrl?: string; ticketPrice?: string };
 };
+
+/** One session's RSVP key: its room and start time. The RSVP calendars use the same pair. */
+export const rsvpKey = (room: string, startMs: number) => `${room}@${startMs}`;
+
+/** How many fit when a production sets none (keep in step with content/rooms and lib/venue/data ROOMS). */
+export const ROOM_CAPACITY: Record<string, number> = { "wood-room": 80, "studio-a": 80, "sound-lounge": 50 };
 
 /** "Find your kind of night" — the mood prompts the calendar filters on (George's #7). */
 // Labels only changed (George, 2026-11-23, zoning: no live music, comedy or shows); the values

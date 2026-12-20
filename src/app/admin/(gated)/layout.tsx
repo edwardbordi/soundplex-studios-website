@@ -34,6 +34,8 @@ export default async function GatedLayout({
       href: "/admin/collective",
       icon: "users",
     },
+    // Who's in the building now + visit history (src/app/admin/(gated)/here). George and Ed only.
+    { id: "here", label: "Who's here", href: "/admin/here", icon: "users" },
     // Custom reports (src/app/admin/(gated)/reports): one card per report; the first is the Black Friday campaign.
     { id: "reports", label: "Reports", href: "/admin/reports", icon: "doc" },
   ];

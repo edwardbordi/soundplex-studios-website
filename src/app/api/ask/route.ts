@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAllRooms } from "../../../lib/rooms/rooms";
 import { PODCAST, ROOM_USES } from "../../../lib/rooms/uses";
-import { CONTACT_EMAIL, HOURS_TEXT, LOCATION, PHONE_DISPLAY } from "../../../lib/site-config";
+import { CONTACT_EMAIL, HOURS_SUNDAY, HOURS_TEXT, LOCATION, PHONE_DISPLAY, SITE_TIMEZONE } from "../../../lib/site-config";
 import { roomCalendars } from "../../../lib/highlevel/ask";
+import { getRoomBookings } from "../../../lib/highlevel/room-calendar";
+import { freeStarts, type Busy } from "../../../lib/rooms/availability";
+import { MEMBER_HOURS } from "../../../lib/events/constants";
 import { currentMember } from "../../../lib/members/server";
 
 /**
@@ -69,7 +72,7 @@ function facts(): string {
 FACTS ABOUT SOUNDPLEX STUDIOS
 What it is: a creative and media production studio in Pennsauken, NJ, run by George Koch. Recording, podcast, video and photography studios, and a creative community, the Plex Collective. In a historic building that was once home to the Victor Talking Machine Co.; Dick Clark had an office in what is now the SoundLounge.
 Address: ${LOCATION}. Parking on site behind and alongside the building, on the street, and in nearby lots (the Merchantville Walkway lot is a five-minute walk to the back entrance).
-Hours: ${HOURS_TEXT}. Closed Sunday.
+Hours: ${HOURS_TEXT}. ${HOURS_SUNDAY}
 Phone: ${PHONE_DISPLAY}. Email: ${CONTACT_EMAIL}.
 
 WHAT THE ROOMS CAN BE BOOKED FOR (only these): ${USE_LIST}, and other substantially similar creative or media-production work SoundPlex approves. Every room can be booked for any of them.
@@ -140,9 +143,31 @@ THE MEMBERS AREA (soundplexstudios.com/members), for Plex Collective members:
 - On a phone: add SoundPlex to the home screen (Safari: Share, then Add to Home Screen; Android: the Install button on the card at the top). It opens straight into the members area like an app.
 - Forgot a password: the sign-in page has "Forgot your password?", or George can send a reset link.
 MEMBERSHIP: $75 a month with a 3-month minimum. Optional next steps: the Creator Blueprint and Amplify (pricing from George).
-BOOKING A ROOM, house rules: two hours minimum, extra hours can be added, cleanup is included, food or drink adds a $50 cleaning fee, open ${HOURS_TEXT}, closed Sunday.`;
+BOOKING A ROOM, house rules: two hours minimum, extra hours can be added, cleanup is included, food or drink adds a $50 cleaning fee, open ${HOURS_TEXT}; ${HOURS_SUNDAY}`;
 
-function membersPrompt(path: string, firstName: string, roomsBookable: string[]): string {
+/** "Today, Saturday, December 19: 3 PM, 4 PM …" per room for the next 7 days: 2-hour starts that are free. */
+async function roomOpenTimes(rooms: string[]): Promise<string> {
+  const now = new Date();
+  const from = new Date(now.getTime() - 86_400_000);
+  const busy: Busy = {};
+  for (const b of await getRoomBookings(from, new Date(now.getTime() + 8 * 86_400_000))) (busy[b.room] ??= []).push([b.start.getTime(), b.end.getTime()]);
+  const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: SITE_TIMEZONE }).format(d); // YYYY-MM-DD
+  const label = (h: number) => (h === 12 ? "12 PM" : h > 12 ? `${h - 12} PM` : `${h} AM`);
+  const names = Object.fromEntries(getAllRooms().map(({ frontmatter: r }) => [r.slug, r.name]));
+  const lines: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const day = dayKey(new Date(now.getTime() + i * 86_400_000));
+    const when = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+    for (const r of rooms) {
+      // Members' hours: Sunday 12–9 too (George, 2026-12-19).
+      const starts = freeStarts(busy, r, day, 2, now.getTime(), MEMBER_HOURS);
+      lines.push(`${i === 0 ? "Today, " : i === 1 ? "Tomorrow, " : ""}${when}, ${names[r] ?? r}: ${starts.length ? starts.map(label).join(", ") : "nothing free for 2 hours"}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+function membersPrompt(path: string, firstName: string, roomsBookable: string[], openTimes = ""): string {
   return `You are the help assistant inside the SoundPlex members area (soundplexstudios.com${path}). The person is a signed-in member${firstName ? ` named ${firstName}` : ""}. Help them use the members area and their membership: warm, plain, short.
 
 RULES:
@@ -151,7 +176,7 @@ RULES:
 - WORDING (a zoning matter): SoundPlex is a creative and media production studio. Never concerts, shows, tickets, weddings, celebrations, parties, dinners, a bar, "events" or "rent"; say "book".
 - BOOKING A ROOM: ${
     roomsBookable.length
-      ? `you CAN book these rooms right here in the chat: ${roomsBookable.join(", ")}. When they want to book one, say so in one short sentence and append the exact token ##ROOM:slug## with the room's slug (${roomsBookable.join(", ")}), or ##ROOM## if they haven't said which room. Don't invent times: the chat shows the room's real open times. Mention the house rules when they matter (2-hour minimum, the food fee).`
+      ? `you CAN book these rooms right here in the chat: ${roomsBookable.join(", ")}. When they want to book one, or ask what's free, append the exact token ##ROOM:slug## with the room's slug (${roomsBookable.join(", ")}) straight away (##ROOM## if they haven't said which room): it opens the booking panel with the room's open times, where they pick and tap Book. Never send a room booking or an availability question to George; this chat books rooms. Don't ask for the day, time or length in the chat yourself. OPEN TIMES below are 2-hour start times that are free right now: use them to answer ("Today the SoundLounge is free to start at 3, 4, 5 or 6 PM"); if the time they asked for isn't listed, say plainly that it's taken and name the nearest open ones. Never say "I'll book", "booked" or "done", and never promise a time: the booking only happens when they tap Book in the panel (Ed, 2026-12-19). Mention the house rules when they matter (2-hour minimum, the food fee).${openTimes ? `\n\nOPEN TIMES (2-hour starts, Eastern; longer bookings: the panel shows what fits):\n${openTimes}` : ""}`
       : `rooms can't be booked in the chat yet. Say so in one short sentence and offer to have George set it up: a time with him (append ##BOOK##) or, if they'd rather, a text from him (append ##TEXT##).`
   }
 - Members never book through the website's public form: never send a member to /start. (The website facts below are for the public; for members, booking goes through this chat or George.)
@@ -240,6 +265,9 @@ export async function POST(req: NextRequest) {
   const memberMode = Boolean(member && member.status === "active");
   const cals = memberMode ? roomCalendars() : {};
   const bookable = memberMode ? getAllRooms().map(({ frontmatter: r }) => r.slug).filter((s) => cals[s]) : [];
+  // The rooms' real open times for the next week, so the bot can answer "is anything free today?"
+  // itself (Ed, 2026-12-19). From the room calendars' bookings (60 s cache) and the building's hours.
+  const openTimes = bookable.length ? await roomOpenTimes(bookable).catch(() => "") : "";
 
   try {
     const controller = new AbortController();
@@ -250,7 +278,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         model: MODEL,
         max_tokens: memberMode ? 400 : 300,
-        system: memberMode ? membersPrompt(path, member?.first_name ?? "", bookable) : systemPrompt(path),
+        system: memberMode ? membersPrompt(path, member?.first_name ?? "", bookable, openTimes) : systemPrompt(path),
         messages: [...history.flatMap((t) => [{ role: "user" as const, content: t.q }, { role: "assistant" as const, content: t.a }]), { role: "user", content: q }],
       }),
       signal: controller.signal,
