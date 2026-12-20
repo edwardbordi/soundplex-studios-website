@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { studio } from "../admin/studio";
 import { membersAdmin, membersAdminConfigured } from "./server";
 import { AUTH_LANDING, type MemberRow } from "./env";
+import { formatPhone } from "../phone";
 
 /**
  * Studio's Members screen (Ed, 2026-10-28). Invitation only: George (or his team) invites a member
@@ -99,7 +100,7 @@ export async function inviteMember(form: FormData): Promise<MembersResult> {
   const last = String(form.get("last_name") ?? "").trim().slice(0, 60);
   const role = String(form.get("role") ?? "").trim().slice(0, 80);
   // Phone (Ed, 2026-12-21): members-only contact detail; the member can change it in the wizard.
-  const phone = String(form.get("phone") ?? "").trim().slice(0, 32) || null;
+  const phone = formatPhone(String(form.get("phone") ?? "")) || null;
   if (!EMAIL_RE.test(email)) return { ok: false, error: "That email doesn’t look right." };
   if (!first) return { ok: false, error: "Add their first name." };
 

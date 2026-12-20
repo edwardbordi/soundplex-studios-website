@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button, Card, EmptyState, PageHeader, StatusPill, Tabs } from "@realiizlabs/admin/shell";
 import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember } from "@/lib/members/admin-actions";
 import { profileProgress } from "@/lib/members/profile";
+import { formatPhone } from "@/lib/phone";
 
 type MemberRow = AdminMember;
 
@@ -135,7 +136,19 @@ export default function MembersManager({ initial, configured, loadError }: { ini
               </div>
               <div className="acct-field">
                 <label htmlFor="inv-phone" className="acct-label">Phone</label>
-                <input id="inv-phone" name="phone" type="tel" maxLength={32} className="acct-input" />
+                <input
+                  id="inv-phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="off"
+                  placeholder="(609) 555-0123"
+                  maxLength={14}
+                  className="acct-input"
+                  onChange={(e) => {
+                    e.currentTarget.value = formatPhone(e.currentTarget.value);
+                  }}
+                />
               </div>
             </div>
             <div className="mt-4 flex items-center gap-3">
