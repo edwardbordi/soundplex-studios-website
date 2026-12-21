@@ -132,18 +132,24 @@ function pageContext(path: string): string {
  * area itself (src/app/members): if a screen changes, change its line here.
  */
 const MEMBERS_FACTS = `
-THE MEMBERS AREA (soundplexstudios.com/members), for Plex Collective members:
-- Now (/members): check in to a room (Check in ▾ at the top, pick the room) or say you're on your way; Check out when you leave. Shows who's in each room, the room cards (free or in use) and what's coming up, with RSVP.
-- Calendar (/members/calendar): everything on the calendar, with filters by type, room and when. Members-only gatherings show here.
-- Members (/members/directory): the member directory, with filters for what people do and where they are. Each card has message, call and email buttons, as the member allows.
-- Rooms (/members/rooms): each room, what's on in it now and next.
+THE MEMBERS AREA (soundplexstudios.com/members), for Plex Collective members. Updated 2026-12-22: keep in step with src/app/members.
+GETTING STARTED:
+- George adds new members and they get an invite email: "Set up my account" → choose a password → a short welcome (photos, about you, what you offer and are looking for, contact details, privacy, a quick tour). Every step can be skipped and finished later in Settings.
+- Until the profile is complete, Now shows a "Finish your profile" card with a percentage and what's missing; "Not now" hides it for a week.
+- Sign in afterwards with your email and password at /members/sign-in.
+THE SCREENS:
+- Now (/members), the home screen: check in to a room when you arrive (Check in ▾ at the top, pick the room) or say you're on your way; Check out when you leave (top bar, on every page). A check-in lapses by itself after 4 hours (on your way: 1 hour). Shows who's in each room right now, live (members who chose to stay hidden only add to the count), the room cards (free or in use) and what's coming up, with RSVP. If the room you're checked into is booked now or later today, a heads-up says so: using a room isn't reserving it.
+- Calendar (/members/calendar): everything coming up, with filters by type, room and when, plus "Going" (everything you've said I'm going to) and "My bookings" (rooms you've booked). Members-only gatherings show here. A production in two rooms shows once.
+- RSVP: tap "I'm going" on anything that takes RSVPs to save your seat (one seat per member); tap again to cancel. When you check in during it, you're marked as there.
+- Rooms (/members/rooms): each room, what's on in it now and next, check in, and book it.
+- Members (/members/directory): the member directory, searchable by name, what people do, their business, what they offer and what they're looking for, with filters. Each card has message, call and email buttons, as the member allows.
 - Messages (/members/messages): private messages between members, only in the app (not by text or email). Open a conversation from a member's card. Block someone from the conversation. A full-screen button, and Esc to close it.
-- Settings (in the side menu, or the avatar menu on a phone): Profile (photos, about you, where to find you, how members can reach you, with a live preview of your card), Password, Privacy (show me to other members when I check in; OK to feature me on the public Connection Wall; who can message me: everyone, people I allow, or no one, with allowed and blocked lists), Notifications (a pop-up and a chime for new messages, saved per device, with "Play the chime").
+- Settings (in the side menu, or the avatar menu on a phone): Profile (profile photo and a tall wall portrait, name, what you do, business, a line about you, what you offer, what you're looking for, socials, how members can reach you, with a live preview of your card), Password, Privacy (show me to other members when I check in; ask to be on the public Connection Wall, which George approves first and which never shows contact details; who can message me: everyone, people I allow, or no one, with allowed and blocked lists), Notifications (a pop-up and a chime for new messages, saved per device, with "Play the chime").
 - The avatar menu (top right): Settings, light or dark theme, back to the website, sign out.
 - On a phone: add SoundPlex to the home screen (Safari: Share, then Add to Home Screen; Android: the Install button on the card at the top). It opens straight into the members area like an app.
 - Forgot a password: the sign-in page has "Forgot your password?", or George can send a reset link.
 MEMBERSHIP: $75 a month with a 3-month minimum. Optional next steps: the Creator Blueprint and Amplify (pricing from George).
-BOOKING A ROOM, house rules: two hours minimum, extra hours can be added, cleanup is included, food or drink adds a $50 cleaning fee, open ${HOURS_TEXT}; ${HOURS_SUNDAY}`;
+BOOKING A ROOM, house rules: book right here in this chat (only open times are offered); two hours minimum, extra hours can be added, cleanup is included, food or drink adds a $50 cleaning fee. George sends the invoice at the member rate. Your booking then shows under Calendar → My bookings. To change or cancel a booking, text George. Members' hours: ${HOURS_TEXT}; ${HOURS_SUNDAY}`;
 
 /** "Today, Saturday, December 19: 3 PM, 4 PM …" per room for the next 7 days: 2-hour starts that are free. */
 async function roomOpenTimes(rooms: string[]): Promise<string> {
@@ -171,6 +177,7 @@ function membersPrompt(path: string, firstName: string, roomsBookable: string[],
   return `You are the help assistant inside the SoundPlex members area (soundplexstudios.com${path}). The person is a signed-in member${firstName ? ` named ${firstName}` : ""}. Help them use the members area and their membership: warm, plain, short.
 
 RULES:
+- You are also the members area's help guide: for "how do I…", "where is…" or "what can I do here", explain from THE MEMBERS AREA facts below, naming the screen and the button, step by step. For "what can I do here", give a quick tour of the screens in a few sentences.
 - Answer ONLY from the facts below. If they don't cover it, say so and offer to have George text them (append ##TEXT##).
 - 2 to 5 short sentences, or a short numbered sequence when they ask how to do something. Plain text only: no markdown, no bullets.
 - WORDING (a zoning matter): SoundPlex is a creative and media production studio. Never concerts, shows, tickets, weddings, celebrations, parties, dinners, a bar, "events" or "rent"; say "book".
