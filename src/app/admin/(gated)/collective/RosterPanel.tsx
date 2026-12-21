@@ -34,6 +34,7 @@ export default function RosterPanel({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number; failed: number } | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>(Object.fromEntries(initial.filter((r) => r.last_error).map((r) => [r.id, r.last_error as string])));
   const stop = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -181,11 +182,10 @@ export default function RosterPanel({
                       {preview.map((p, i) => (
                         <tr key={`${p.email}-${i}`} style={p.status === "new" ? undefined : { opacity: 0.6 }}>
                           <td className="rz-fit">
-                            <input
-                              type="checkbox"
+                            <Check
                               checked={p.pick}
                               disabled={p.status !== "new"}
-                              aria-label={`Import ${name(p)}`}
+                              label={`Import ${name(p)}`}
                               onChange={() => setPreview((list) => list && list.map((x, j) => (j === i ? { ...x, pick: !x.pick } : x)))}
                             />
                           </td>
@@ -221,8 +221,27 @@ export default function RosterPanel({
 
       {rows.length > 0 && (
         <div className="mb-6">
-          <Card title={`Not invited yet (${rows.length})`}>
-            <p className="mb-4 text-sm" style={muted}>
+          <Card>
+            {/* Collapsible (Ed, 2026-12-22): closed, it's one line, so the member list isn't pushed far down. */}
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left font-[inherit]"
+            >
+              <span className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+                Not invited yet ({rows.length})
+              </span>
+              <span className="flex items-center gap-2 text-sm" style={muted}>
+                {open ? "Hide" : "Show list"}
+                <svg viewBox="0 0 16 16" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m4 6 4 4 4-4" />
+                </svg>
+              </span>
+            </button>
+            {(open || progress) && (
+            <>
+            <p className="mb-4 mt-2 text-sm" style={muted}>
               Imported and waiting. Tick people and send their invite email when you’re ready; each one sets a password, then the welcome wizard walks them through their profile.
             </p>
             <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -252,7 +271,7 @@ export default function RosterPanel({
                 <thead>
                   <tr>
                     <th className="rz-fit">
-                      <input type="checkbox" checked={allPicked} onChange={toggleAll} disabled={busy} aria-label="Select everyone" />
+                      <Check checked={allPicked} onChange={toggleAll} disabled={busy} label="Select everyone" />
                     </th>
                     <th>Name</th>
                     <th>Business</th>
@@ -265,7 +284,7 @@ export default function RosterPanel({
                   {rows.map((r) => (
                     <tr key={r.id}>
                       <td className="rz-fit">
-                        <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} disabled={busy} aria-label={`Select ${name(r)}`} />
+                        <Check checked={picked.has(r.id)} onChange={() => toggle(r.id)} disabled={busy} label={`Select ${name(r)}`} />
                       </td>
                       <td>
                         {name(r)}
@@ -288,9 +307,36 @@ export default function RosterPanel({
                 </tbody>
               </table>
             </div>
+            </>
+            )}
           </Card>
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * A checkbox drawn from Studio's own colors (Ed, 2026-12-22: the browser's native one stayed dark
+ * in light mode). Empty = the surface with a border; ticked = the accent with a white tick.
+ */
+function Check({ checked, onChange, disabled, label }: { checked: boolean; onChange: () => void; disabled?: boolean; label: string }) {
+  return (
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={onChange}
+      disabled={disabled}
+      aria-label={label}
+      className="m-0 block h-[18px] w-[18px] cursor-pointer appearance-none rounded-[4px] border bg-center bg-no-repeat align-middle transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+      style={{
+        borderColor: checked ? "var(--signal)" : "var(--border)",
+        backgroundColor: checked ? "var(--signal)" : "var(--surface-1)",
+        backgroundImage: checked
+          ? "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")"
+          : "none",
+        backgroundSize: "14px",
+      }}
+    />
   );
 }
