@@ -22,6 +22,7 @@ type Fields = {
   first_name: string;
   last_name: string;
   role: string;
+  business: string;
   bio: string;
   offers: string;
   looking: string;
@@ -34,14 +35,14 @@ type Fields = {
   photo_url: string;
   portrait_url: string;
 };
-const EMPTY: Fields = { first_name: "", last_name: "", role: "", bio: "", offers: "", looking: "", phone: "", contact_email: "", socials: [], show_me: true, on_wall: false, messages_from: "everyone", photo_url: "", portrait_url: "" };
+const EMPTY: Fields = { first_name: "", last_name: "", role: "", business: "", bio: "", offers: "", looking: "", phone: "", contact_email: "", socials: [], show_me: true, on_wall: false, messages_from: "everyone", photo_url: "", portrait_url: "" };
 
 const STEPS = ["Welcome", "Your photos", "About you", "Offer & looking", "Contact", "Privacy", "A quick tour", "All set"] as const;
 const LAST = STEPS.length - 1;
 
 /** What each step saves on Next (photos save on their own as they're chosen). */
 const SAVES: Partial<Record<number, (keyof Fields)[]>> = {
-  2: ["first_name", "last_name", "role", "bio"],
+  2: ["first_name", "last_name", "role", "business", "bio"],
   3: ["offers", "looking"],
   4: ["phone", "contact_email", "socials"],
   5: ["show_me", "on_wall", "messages_from"],
@@ -100,7 +101,7 @@ export default function StartWizard() {
       setUserId(u.id);
       const { data: row } = await sb
         .from("members")
-        .select("first_name, last_name, role, bio, offers, looking, phone, contact_email, socials, show_me, on_wall, messages_from, photo_url, portrait_url")
+        .select("first_name, last_name, role, business, bio, offers, looking, phone, contact_email, socials, show_me, on_wall, messages_from, photo_url, portrait_url")
         .eq("id", u.id)
         .maybeSingle();
       if (row) {
@@ -110,6 +111,7 @@ export default function StartWizard() {
           first_name: str(r.first_name),
           last_name: str(r.last_name),
           role: str(r.role),
+          business: str(r.business),
           bio: str(r.bio),
           offers: str(r.offers),
           looking: str(r.looking),
@@ -150,6 +152,7 @@ export default function StartWizard() {
         first_name: f.first_name.trim().slice(0, 60),
         last_name: f.last_name.trim().slice(0, 60),
         role: f.role.trim().slice(0, 80),
+        business: f.business.trim().slice(0, 120),
         bio: f.bio.trim().slice(0, 300),
         offers: f.offers.trim().slice(0, 400),
         looking: f.looking.trim().slice(0, 400),
@@ -278,9 +281,13 @@ export default function StartWizard() {
                 Last name
                 <input className={input} autoComplete="family-name" value={f.last_name} onChange={(e) => set("last_name", e.target.value)} />
               </label>
-              <label className={`${label} sm:col-span-2`}>
+              <label className={label}>
                 What you do
                 <input className={input} placeholder="Producer, vocalist, brand designer…" value={f.role} onChange={(e) => set("role", e.target.value)} />
+              </label>
+              <label className={label}>
+                Business
+                <input className={input} autoComplete="organization" placeholder="Your company or brand" value={f.business} onChange={(e) => set("business", e.target.value)} />
               </label>
               <label className={`${label} sm:col-span-2`}>
                 A line about you

@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Button, Card, EmptyState, PageHeader, StatusPill, Tabs } from "@realiizlabs/admin/shell";
-import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember } from "@/lib/members/admin-actions";
+import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
+import RosterPanel from "./RosterPanel";
 import { profileProgress } from "@/lib/members/profile";
 import { formatPhone } from "@/lib/phone";
 
@@ -17,12 +18,25 @@ type Filter = "all" | "active" | "paused";
 const fullName = (m: MemberRow) => [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email;
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export default function MembersManager({ initial, configured, loadError }: { initial: MemberRow[]; configured: boolean; loadError: string | null }) {
+export default function MembersManager({
+  initial,
+  configured,
+  loadError,
+  roster = [],
+  rosterError = null,
+}: {
+  initial: MemberRow[];
+  configured: boolean;
+  loadError: string | null;
+  roster?: RosterRow[];
+  rosterError?: string | null;
+}) {
   const [members, setMembers] = useState(initial);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<Filter>("all");
-  const [inviting, setInviting] = useState(initial.length === 0);
+  const [inviting, setInviting] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   if (!configured) {
     return (
@@ -102,11 +116,18 @@ export default function MembersManager({ initial, configured, loadError }: { ini
         title="Members"
         subtitle="The Plex Collective. Invite someone once their membership is paid; they get an email to set up their account. Pause a membership that lapses; they keep their profile but see nothing."
         actions={
-          <Button variant="primary" onClick={() => setInviting((v) => !v)}>
-            {inviting ? "Close" : "Invite member"}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => { setImporting((v) => !v); setInviting(false); }}>
+              {importing ? "Close import" : "Import list"}
+            </Button>
+            <Button variant="primary" onClick={() => { setInviting((v) => !v); setImporting(false); }}>
+              {inviting ? "Close" : "Invite member"}
+            </Button>
+          </div>
         }
       />
+
+      <RosterPanel importing={importing} onCloseImport={() => setImporting(false)} initial={roster} rosterError={rosterError} memberEmails={members.map((m) => m.email)} />
 
       {inviting && (
         <form
@@ -149,6 +170,10 @@ export default function MembersManager({ initial, configured, loadError }: { ini
                     e.currentTarget.value = formatPhone(e.currentTarget.value);
                   }}
                 />
+              </div>
+              <div className="acct-field">
+                <label htmlFor="inv-business" className="acct-label">Business</label>
+                <input id="inv-business" name="business" maxLength={120} className="acct-input" />
               </div>
             </div>
             <div className="mt-4 flex items-center gap-3">
@@ -243,7 +268,7 @@ export default function MembersManager({ initial, configured, loadError }: { ini
                     <tr key={m.id}>
                       <td>
                         <span>{fullName(m)}</span>
-                        {m.role && <span className="rz-muted"> · {m.role}</span>}
+                        {(m.role || m.business) && <span className="rz-muted"> · {[m.role, m.business].filter(Boolean).join(", ")}</span>}
                         <div className="rz-muted rz-slug">{m.email}</div>
                       </td>
                       <td className="rz-muted rz-fit" title={m.invited_by ? `Invited by ${m.invited_by}` : undefined}>

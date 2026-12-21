@@ -32,6 +32,8 @@ type Fields = {
   first_name: string;
   last_name: string;
   role: string;
+  /** Their business ("Tap It Anywhere"), shown with the role on their card. */
+  business: string;
   offers: string;
   looking: string;
   show_me: boolean;
@@ -50,7 +52,7 @@ type Fields = {
 };
 type PhotoKind = "avatar" | "portrait";
 
-const EMPTY: Fields = { first_name: "", last_name: "", role: "", offers: "", looking: "", show_me: true, on_wall: false, photo_url: "", portrait_url: "", bio: "", phone: "", contact_email: "", messages_from: "everyone", socials: [] };
+const EMPTY: Fields = { first_name: "", last_name: "", role: "", business: "", offers: "", looking: "", show_me: true, on_wall: false, photo_url: "", portrait_url: "", bio: "", phone: "", contact_email: "", messages_from: "everyone", socials: [] };
 /** Output sizes: the avatar is a 512px square; the wall portrait is 4:5 (the wall's frame), 900×1125. */
 const SIZE: Record<PhotoKind, { w: number; h: number }> = { avatar: { w: 512, h: 512 }, portrait: { w: 900, h: 1125 } };
 
@@ -137,7 +139,7 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
       setUserId(u.id);
       const { data: row, error: rowErr } = await sb
         .from("members")
-        .select("first_name, last_name, role, bio, offers, looking, show_me, on_wall, photo_url, portrait_url, phone, contact_email, messages_from, socials")
+        .select("first_name, last_name, role, business, bio, offers, looking, show_me, on_wall, photo_url, portrait_url, phone, contact_email, messages_from, socials")
         .eq("id", u.id)
         .maybeSingle();
       if (rowErr) {
@@ -152,6 +154,7 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
           first_name: str(r.first_name),
           last_name: str(r.last_name),
           role: str(r.role),
+          business: str(r.business),
           offers: str(r.offers),
           looking: str(r.looking),
           show_me: r.show_me !== false,
@@ -299,6 +302,7 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
           first_name: f.first_name.trim().slice(0, 60),
           last_name: f.last_name.trim().slice(0, 60),
           role: f.role.trim().slice(0, 80),
+          business: f.business.trim().slice(0, 120),
           bio: f.bio.trim().slice(0, 300),
           phone: f.phone.trim().slice(0, 32) || null,
           contact_email: f.contact_email.trim().slice(0, 254) || null,
@@ -576,9 +580,13 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
               Last name
               <input className={`${field} mt-2 normal-case tracking-normal`} autoComplete="family-name" value={f.last_name} onChange={(e) => set("last_name", e.target.value)} />
             </label>
-            <label className={`${label} sm:col-span-2`}>
+            <label className={label}>
               What you do
               <input className={`${field} mt-2 normal-case tracking-normal`} placeholder="Producer, vocalist, brand designer…" value={f.role} onChange={(e) => set("role", e.target.value)} />
+            </label>
+            <label className={label}>
+              Business
+              <input className={`${field} mt-2 normal-case tracking-normal`} autoComplete="organization" placeholder="Your company or brand" value={f.business} onChange={(e) => set("business", e.target.value)} />
             </label>
             <label className={`${label} sm:col-span-2`}>
               A line about you
@@ -744,6 +752,7 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
             first_name: f.first_name,
             last_name: f.last_name,
             role: f.role,
+            business: f.business,
             offers: f.offers,
             looking: f.looking,
             photo_url: f.photo_url || null,

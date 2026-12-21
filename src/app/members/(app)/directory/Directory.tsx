@@ -28,6 +28,7 @@ export type DirMember = {
   first_name: string;
   last_name: string;
   role: string;
+  business?: string | null;
   offers: string;
   looking: string;
   photo_url: string | null;
@@ -80,7 +81,7 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
   };
 
   const needle = q.trim().toLowerCase();
-  const searched = needle ? list.filter((m) => [m.first_name, m.last_name, m.role, m.offers, m.looking].join(" ").toLowerCase().includes(needle)) : list;
+  const searched = needle ? list.filter((m) => [m.first_name, m.last_name, m.role, m.business ?? "", m.offers, m.looking].join(" ").toLowerCase().includes(needle)) : list;
   const shown = searched.filter((m) => passes(m, flt));
   // Counts next to each option: how many you'd see if you ticked it (the other groups still apply).
   const countFor = (key: string, test: (m: DirMember) => boolean) => searched.filter((m) => passes(m, flt, key) && test(m)).length;
