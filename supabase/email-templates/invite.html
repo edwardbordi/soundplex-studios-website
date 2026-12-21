@@ -3,6 +3,7 @@
   Authentication → Emails → Templates → "Invite user".
   Subject:  You're in: welcome to the Plex Collective
   {{ .Data.first_name }} comes from Studio's invite form; {{ .ConfirmationURL }} is the one-time link.
+  {{ .Data.opening_note }} is set only while invites go out from the vercel.app address (2026-12-22).
 -->
 <div style="margin:0;padding:32px 16px;background:#0d0a08;font-family:Helvetica,Arial,sans-serif;color:#f3eee6">
   <div style="max-width:520px;margin:0 auto;background:#17120e;border:1px solid #3a2f25;border-radius:8px;padding:36px 32px">
@@ -11,6 +12,7 @@
     <p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#d8d0c4">
       You’re a member of the Plex Collective. Set up your account to check in, see who’s in the building, save your seat for what’s coming up, and book a room at the member rate.
     </p>
+    {{ if .Data.opening_note }}<p style="margin:14px 0 0;font-size:15px;line-height:1.6;color:#d4a030">{{ .Data.opening_note }}</p>{{ end }}
     <p style="margin:28px 0 0">
       <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#d4a030;color:#141414;text-decoration:none;font-weight:600;font-size:15px;padding:14px 24px;border-radius:4px">Set up my account</a>
     </p>

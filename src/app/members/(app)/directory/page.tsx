@@ -15,7 +15,7 @@ export default async function MembersDirectoryPage() {
   if (sb) {
     const [{ data: auth }, { data }, { data: ok }] = await Promise.all([
       sb.auth.getUser(),
-      sb.from("members").select("id, first_name, last_name, role, offers, looking, photo_url, socials, phone, contact_email").eq("status", "active").order("first_name"),
+      sb.from("members").select("id, first_name, last_name, role, business, offers, looking, photo_url, socials, phone, contact_email").eq("status", "active").order("first_name"),
       sb.rpc("messageable_ids"),
     ]);
     meId = auth.user?.id ?? "";

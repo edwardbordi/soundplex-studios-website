@@ -16,6 +16,8 @@ export type CardMember = {
   first_name: string;
   last_name: string;
   role: string;
+  /** Their business, shown after the role ("Marketing · Tap It Anywhere"). */
+  business?: string | null;
   offers: string;
   looking: string;
   photo_url: string | null;
@@ -49,7 +51,7 @@ export default function MemberCard({
   className?: string;
 }) {
   const name = [m.first_name.trim(), m.last_name.trim()].filter(Boolean).join(" ") || "Member";
-  const role = m.role.trim();
+  const role = [m.role.trim(), (m.business ?? "").trim()].filter(Boolean).join(" · ");
   const offers = m.offers.trim();
   const looking = m.looking.trim();
   const showIcons = !!(m.phone?.trim() || m.contact_email?.trim() || canMessage);

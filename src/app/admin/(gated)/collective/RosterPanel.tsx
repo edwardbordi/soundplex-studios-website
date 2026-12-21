@@ -1,0 +1,296 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Button, Card, StatusPill } from "@realiizlabs/admin/shell";
+import { importRoster, inviteFromRoster, refreshMembersPage, removeFromRoster, type RosterRow } from "@/lib/members/admin-actions";
+import { parseMemberCsv, type ParsedMember } from "@/lib/members/csv";
+import { formatPhone } from "@/lib/phone";
+
+/**
+ * Studio → Members: the imported list (Ed, 2026-12-22). Load everyone from a CSV first (no emails,
+ * no logins), then invite one, some or all when ready. Invites go one at a time with progress,
+ * through the same path as "Invite member", so each person gets the invite email and the wizard.
+ */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+type Preview = ParsedMember & { status: "new" | "member" | "listed" | "bad" | "dupe"; pick: boolean };
+
+export default function RosterPanel({
+  importing,
+  onCloseImport,
+  initial,
+  rosterError,
+  memberEmails,
+}: {
+  importing: boolean;
+  onCloseImport: () => void;
+  initial: RosterRow[];
+  rosterError: string | null;
+  memberEmails: string[];
+}) {
+  const [rows, setRows] = useState(initial);
+  const [preview, setPreview] = useState<Preview[] | null>(null);
+  const [fileNote, setFileNote] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number; failed: number } | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>(Object.fromEntries(initial.filter((r) => r.last_error).map((r) => [r.id, r.last_error as string])));
+  const stop = useRef(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const muted = { color: "var(--text-muted)" } as const;
+  const linkBtn = "cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] hover:underline disabled:opacity-50";
+  const name = (r: { first_name: string; last_name: string }) => `${r.first_name} ${r.last_name}`.trim();
+
+  // ── Import: read the file, show a preview, then add the ticked rows to the list ──
+  const readFile = async (file: File | undefined) => {
+    setFileNote(null);
+    setSummary(null);
+    if (!file) return;
+    const { rows: parsed, missing } = parseMemberCsv(await file.text());
+    if (missing.length) return setFileNote(`Couldn’t find a ${missing.join(" or ")} column. The first row with column names needs one.`);
+    if (!parsed.length) return setFileNote("That file has no people in it.");
+    const members = new Set(memberEmails.map((e) => e.toLowerCase()));
+    const listed = new Set(rows.map((r) => r.email.toLowerCase()));
+    const seen = new Set<string>();
+    setPreview(
+      parsed.map((p) => {
+        const status: Preview["status"] = !EMAIL_RE.test(p.email) || !p.first_name ? "bad" : members.has(p.email) ? "member" : seen.has(p.email) ? "dupe" : listed.has(p.email) ? "listed" : "new";
+        seen.add(p.email);
+        return { ...p, phone: formatPhone(p.phone), status, pick: status === "new" };
+      }),
+    );
+  };
+
+  const addToList = async () => {
+    if (!preview) return;
+    const chosen = preview.filter((p) => p.pick);
+    if (!chosen.length) return setFileNote("Tick at least one person.");
+    setBusy(true);
+    const res = await importRoster(chosen.map(({ first_name, last_name, email, phone, business }) => ({ first_name, last_name, email, phone, business })));
+    setBusy(false);
+    if (!res.ok) return setFileNote(res.error);
+    setFileNote(null);
+    setSummary(`Added ${res.added + res.updated} to the list${res.skipped.length ? ` (skipped ${res.skipped.length} already members or invited)` : ""}. No emails were sent. Loading the list…`);
+    window.location.reload(); // pick up the new rows, with their ids
+  };
+
+  // ── Invite: one at a time, with progress; failures stay on the list with the reason ──
+  const allPicked = rows.length > 0 && rows.every((r) => picked.has(r.id));
+  const toggleAll = () => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)));
+  const toggle = (id: string) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  const send = async (ids: string[]) => {
+    if (!ids.length) return;
+    const one = rows.find((r) => r.id === ids[0]);
+    if (!window.confirm(ids.length === 1 && one ? `Send the invite email to ${name(one)} now?` : `Send the invite email to ${ids.length} people now? Each gets their own email.`)) return;
+    stop.current = false;
+    setBusy(true);
+    setSummary(null);
+    let done = 0;
+    let failed = 0;
+    setProgress({ done, total: ids.length, failed });
+    for (const id of ids) {
+      if (stop.current) break;
+      const res = await inviteFromRoster(id);
+      done++;
+      if (res.ok) {
+        setRows((list) => list.filter((r) => r.id !== id));
+        setPicked((s) => {
+          const n = new Set(s);
+          n.delete(id);
+          return n;
+        });
+      } else {
+        failed++;
+        setErrors((e) => ({ ...e, [id]: res.error }));
+        // The hourly email limit: no point trying the rest now.
+        if (/limit/i.test(res.error)) stop.current = true;
+      }
+      setProgress({ done, total: ids.length, failed });
+    }
+    await refreshMembersPage();
+    setBusy(false);
+    setProgress(null);
+    const sent = done - failed;
+    setSummary(`${sent} invite${sent === 1 ? "" : "s"} sent${failed ? `, ${failed} didn’t go (reasons below)` : ""}${stop.current && done < ids.length ? `. Stopped with ${ids.length - done} left` : ""}.`);
+  };
+
+  const remove = async (r: RosterRow) => {
+    if (!window.confirm(`Take ${name(r)} off the list? No email has gone to them.`)) return;
+    const res = await removeFromRoster(r.id);
+    if (res.ok) setRows((list) => list.filter((x) => x.id !== r.id));
+  };
+
+  if (rosterError === "missing") {
+    return importing ? (
+      <div className="mb-6">
+        <Card title="Import a member list">
+          <p className="text-sm">Run the member list migration first (supabase/migrations/20261222000001_member_roster.sql), then reload this page.</p>
+        </Card>
+      </div>
+    ) : null;
+  }
+
+  const pickedCount = preview?.filter((p) => p.pick).length ?? 0;
+  const STATUS: Record<Preview["status"], { tone: "up" | "warn" | "neutral"; text: string }> = {
+    new: { tone: "up", text: "New" },
+    member: { tone: "neutral", text: "Already a member" },
+    listed: { tone: "neutral", text: "Already on the list" },
+    dupe: { tone: "neutral", text: "Listed twice" },
+    bad: { tone: "warn", text: "Email or name missing" },
+  };
+
+  return (
+    <>
+      {importing && (
+        <div className="mb-6">
+          <Card title="Import a member list">
+            <p className="text-sm" style={muted}>
+              A CSV with First name, Last name, Email, and optionally Phone and Business name (a HighLevel contacts export works as is). Nobody gets an email yet: they wait in “Not invited yet” until you send the invites.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => void readFile(e.target.files?.[0])} className="text-sm" />
+              <Button variant="ghost" onClick={() => { setPreview(null); setFileNote(null); onCloseImport(); }}>
+                Cancel
+              </Button>
+            </div>
+            {fileNote && <p className="mt-3 text-sm text-red-600">{fileNote}</p>}
+
+            {preview && (
+              <>
+                <div className="rz-table-wrap mt-4">
+                  <table className="rz-table">
+                    <thead>
+                      <tr>
+                        <th className="rz-fit" />
+                        <th>Name</th>
+                        <th>Business</th>
+                        <th>Email</th>
+                        <th className="rz-fit">Phone</th>
+                        <th className="rz-fit" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.map((p, i) => (
+                        <tr key={`${p.email}-${i}`} style={p.status === "new" ? undefined : { opacity: 0.6 }}>
+                          <td className="rz-fit">
+                            <input
+                              type="checkbox"
+                              checked={p.pick}
+                              disabled={p.status !== "new"}
+                              aria-label={`Import ${name(p)}`}
+                              onChange={() => setPreview((list) => list && list.map((x, j) => (j === i ? { ...x, pick: !x.pick } : x)))}
+                            />
+                          </td>
+                          <td>{name(p) || "—"}</td>
+                          <td className="rz-muted">{p.business}</td>
+                          <td className="rz-muted">{p.email}</td>
+                          <td className="rz-muted rz-fit">{p.phone}</td>
+                          <td className="rz-fit">
+                            <StatusPill tone={STATUS[p.status].tone}>{STATUS[p.status].text}</StatusPill>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-4 flex items-center gap-3">
+                  <Button variant="primary" disabled={busy || !pickedCount} onClick={() => void addToList()}>
+                    {busy ? "Adding…" : `Add ${pickedCount} to the list`}
+                  </Button>
+                  <span className="text-sm" style={muted}>No emails go out yet.</span>
+                </div>
+              </>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {summary && (
+        <p role="status" className="mb-4 text-sm text-emerald-700">
+          {summary}
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <div className="mb-6">
+          <Card title={`Not invited yet (${rows.length})`}>
+            <p className="mb-4 text-sm" style={muted}>
+              Imported and waiting. Tick people and send their invite email when you’re ready; each one sets a password, then the welcome wizard walks them through their profile.
+            </p>
+            <div className="mb-3 flex flex-wrap items-center gap-3">
+              <Button variant="primary" disabled={busy || picked.size === 0} onClick={() => void send(rows.filter((r) => picked.has(r.id)).map((r) => r.id))}>
+                {picked.size ? `Send invite to ${picked.size}` : "Send invite"}
+              </Button>
+              {progress && (
+                <>
+                  <span className="text-sm">
+                    Sent {progress.done - progress.failed} of {progress.total}
+                    {progress.failed ? ` · ${progress.failed} didn’t go` : ""}…
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      stop.current = true;
+                    }}
+                  >
+                    Stop
+                  </Button>
+                </>
+              )}
+            </div>
+            <div className="rz-table-wrap">
+              <table className="rz-table">
+                <thead>
+                  <tr>
+                    <th className="rz-fit">
+                      <input type="checkbox" checked={allPicked} onChange={toggleAll} disabled={busy} aria-label="Select everyone" />
+                    </th>
+                    <th>Name</th>
+                    <th>Business</th>
+                    <th>Email</th>
+                    <th className="rz-fit">Phone</th>
+                    <th className="rz-fit" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="rz-fit">
+                        <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} disabled={busy} aria-label={`Select ${name(r)}`} />
+                      </td>
+                      <td>
+                        {name(r)}
+                        {errors[r.id] && <div className="text-xs text-red-600">{errors[r.id]}</div>}
+                      </td>
+                      <td className="rz-muted">{r.business}</td>
+                      <td className="rz-muted">{r.email}</td>
+                      <td className="rz-muted rz-fit">{r.phone ?? ""}</td>
+                      <td className="rz-fit">
+                        <button type="button" disabled={busy} onClick={() => void send([r.id])} className={linkBtn}>
+                          Send invite
+                        </button>
+                        {" · "}
+                        <button type="button" disabled={busy} onClick={() => void remove(r)} className={`${linkBtn} text-red-600`}>
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

@@ -16,6 +16,8 @@ export type MemberRow = {
   first_name: string;
   last_name: string;
   role: string;
+  /** Their business ("Tap It Anywhere"); shown with the role on their member card. */
+  business?: string;
   bio: string;
   offers: string;
   looking: string;
