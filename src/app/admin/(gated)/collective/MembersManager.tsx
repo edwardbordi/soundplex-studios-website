@@ -127,8 +127,6 @@ export default function MembersManager({
         }
       />
 
-      <RosterPanel importing={importing} onCloseImport={() => setImporting(false)} initial={roster} rosterError={rosterError} memberEmails={members.map((m) => m.email)} />
-
       {inviting && (
         <form
           className="mb-6"
@@ -192,6 +190,9 @@ export default function MembersManager({
         </p>
       )}
       {loadError && <p className="mb-4 text-sm text-red-600">Couldn’t load the list: {loadError}</p>}
+
+      {/* Below the invite form (Ed, 2026-12-22): the form opens at the top, the list waits under it. */}
+      <RosterPanel importing={importing} onCloseImport={() => setImporting(false)} initial={roster} rosterError={rosterError} memberEmails={members.map((m) => m.email)} />
 
       {requests.length > 0 && (
         <div className="mb-6">
