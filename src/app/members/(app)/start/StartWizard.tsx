@@ -87,18 +87,20 @@ function WelcomeVideo() {
   if (WELCOME_VIDEO) {
     return (
       <video
-        className="mx-auto mt-6 block aspect-[9/16] w-full max-w-[320px] rounded-[12px] border border-(--mx-line) bg-black object-cover"
+        className="mx-auto block aspect-[9/16] w-full max-w-[320px] rounded-[12px] border border-(--mx-line) bg-black object-cover"
         src={WELCOME_VIDEO.src}
         poster={WELCOME_VIDEO.poster}
         controls
         playsInline
         preload="metadata"
+        // Back to the poster when it ends, instead of resting on the last (black) frame.
+        onEnded={(e) => e.currentTarget.load()}
         aria-label="A welcome from George Koch"
       />
     );
   }
   return (
-    <div className="mx-auto mt-6 grid aspect-[9/16] w-full max-w-[320px] place-items-center rounded-[12px] border border-dashed border-(--mx-line) px-6 text-center">
+    <div className="mx-auto grid aspect-[9/16] w-full max-w-[320px] place-items-center rounded-[12px] border border-dashed border-(--mx-line) px-6 text-center">
       <div>
         <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-(--mx-line) text-(--mx-gold-text)" aria-hidden="true">
           <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
@@ -259,20 +261,27 @@ export default function StartWizard() {
       <div key={step} className="animate-[mxFadeUp_.35s_ease-out]">
         {step === 0 && (
           <Panel>
-            <p className="text-[12px] uppercase tracking-[0.18em] text-(--mx-gold-text)">The Plex Collective</p>
-            <h1 className="mt-2 font-[family-name:var(--font-poppins)] text-[30px] font-medium leading-tight tracking-tight sm:text-[36px]">
-              Welcome, <em className="font-[family-name:var(--font-lora)] font-normal text-(--mx-gold-text)">{first}.</em>
-            </h1>
-            <WelcomeVideo />
-            <p className="mt-6 text-[16px] leading-relaxed text-(--mx-soft)">
-              I’m glad you’re here. SoundPlex works because of the people in it, so let’s help everyone get to know you. A few short steps: your photo, what you do, how to reach you, and a quick look around.
-            </p>
-            <p className="mt-3 font-[family-name:var(--font-lora)] text-[17px] italic text-(--mx-gold-text)">George Koch</p>
-            <ul className="mt-6 grid gap-2 text-[14px] text-(--mx-muted)">
-              <li>About three minutes.</li>
-              <li>Skip anything; it’s all in Settings later.</li>
-              <li>Each step saves as you go.</li>
-            </ul>
+            {/* George's video is tall: video left, words right on wider screens; stacked on a phone. */}
+            <div className="grid items-center gap-8 md:grid-cols-[minmax(0,300px)_1fr] md:gap-10">
+              <div className="order-2 md:order-1">
+                <WelcomeVideo />
+              </div>
+              <div className="order-1 md:order-2">
+                <p className="text-[12px] uppercase tracking-[0.18em] text-(--mx-gold-text)">The Plex Collective</p>
+                <h1 className="mt-2 font-[family-name:var(--font-poppins)] text-[30px] font-medium leading-tight tracking-tight sm:text-[36px]">
+                  Welcome, <em className="font-[family-name:var(--font-lora)] font-normal text-(--mx-gold-text)">{first}.</em>
+                </h1>
+                <p className="mt-6 text-[16px] leading-relaxed text-(--mx-soft)">
+                  I’m glad you’re here. SoundPlex works because of the people in it, so let’s help everyone get to know you. A few short steps: your photo, what you do, how to reach you, and a quick look around.
+                </p>
+                <p className="mt-3 font-[family-name:var(--font-lora)] text-[17px] italic text-(--mx-gold-text)">George Koch</p>
+                <ul className="mt-6 grid gap-2 text-[14px] text-(--mx-muted)">
+                  <li>About three minutes.</li>
+                  <li>Skip anything; it’s all in Settings later.</li>
+                  <li>Each step saves as you go.</li>
+                </ul>
+              </div>
+            </div>
           </Panel>
         )}
 
