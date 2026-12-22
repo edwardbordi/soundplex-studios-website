@@ -76,6 +76,39 @@ const TOUR = [
   },
 ];
 
+/**
+ * George's welcome video on the first step (Ed, 2026-12-21): 26 seconds, vertical (9:16), 720x1280,
+ * about 1.4 MB, in /public/members with a poster frame so the box isn't black before it plays.
+ * Set this to null to show a quiet placeholder instead (e.g. while a new video is being made).
+ */
+const WELCOME_VIDEO: { src: string; poster?: string } | null = { src: "/members/welcome.mp4", poster: "/members/welcome-poster.jpg" };
+
+function WelcomeVideo() {
+  if (WELCOME_VIDEO) {
+    return (
+      <video
+        className="mx-auto mt-6 block aspect-[9/16] w-full max-w-[320px] rounded-[12px] border border-(--mx-line) bg-black object-cover"
+        src={WELCOME_VIDEO.src}
+        poster={WELCOME_VIDEO.poster}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label="A welcome from George Koch"
+      />
+    );
+  }
+  return (
+    <div className="mx-auto mt-6 grid aspect-[9/16] w-full max-w-[320px] place-items-center rounded-[12px] border border-dashed border-(--mx-line) px-6 text-center">
+      <div>
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-(--mx-line) text-(--mx-gold-text)" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+        </span>
+        <p className="mt-3 text-[14px] text-(--mx-muted)">A welcome from George is coming here soon.</p>
+      </div>
+    </div>
+  );
+}
+
 export default function StartWizard() {
   const sb = membersBrowser();
   const [userId, setUserId] = useState("");
@@ -230,7 +263,8 @@ export default function StartWizard() {
             <h1 className="mt-2 font-[family-name:var(--font-poppins)] text-[30px] font-medium leading-tight tracking-tight sm:text-[36px]">
               Welcome, <em className="font-[family-name:var(--font-lora)] font-normal text-(--mx-gold-text)">{first}.</em>
             </h1>
-            <p className="mt-4 text-[16px] leading-relaxed text-(--mx-soft)">
+            <WelcomeVideo />
+            <p className="mt-6 text-[16px] leading-relaxed text-(--mx-soft)">
               I’m glad you’re here. SoundPlex works because of the people in it, so let’s help everyone get to know you. A few short steps: your photo, what you do, how to reach you, and a quick look around.
             </p>
             <p className="mt-3 font-[family-name:var(--font-lora)] text-[17px] italic text-(--mx-gold-text)">George Koch</p>

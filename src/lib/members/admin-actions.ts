@@ -1,11 +1,11 @@
 "use server";
 
-import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { studio } from "../admin/studio";
 import { membersAdmin, membersAdminConfigured } from "./server";
 import { AUTH_LANDING, type MemberRow } from "./env";
 import { formatPhone } from "../phone";
+import { inviteData, origin, sendInvite } from "./invite-core";
 
 /**
  * Studio's Members screen (Ed, 2026-10-28). Invitation only: George (or his team) invites a member
@@ -18,12 +18,6 @@ export type MembersResult = { ok: true; message?: string } | { ok: false; error:
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function origin() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 /** A member row plus their sign-in state, for Studio's list. */
 export type AdminMember = MemberRow & {
@@ -91,73 +85,6 @@ export async function sendPasswordReset(id: string): Promise<MembersResult> {
   return { ok: true, message: `Password reset sent to ${m.email}. The link lets them choose a new password.` };
 }
 
-/**
- * What the invite email can say (its template reads .Data.first_name and .Data.opening_note).
- * While invites go out from the vercel.app address (members onboard before the domain switches),
- * the email adds one line so the unfamiliar address doesn't look suspicious (Ed, 2026-12-22).
- */
-async function inviteData(first: string) {
-  const host = (await origin()).replace(/^https?:\/\//, "");
-  const opening_note = /\.vercel\.app$/i.test(host) ? "You’re among the first on our new members area, opening on soundplexstudios.com this week." : "";
-  return { first_name: first, opening_note };
-}
-
-type InviteInput = { email: string; first: string; last: string; role: string; phone: string | null; business: string };
-
-/**
- * The one invite path (Ed, 2026-12-22), shared by "Invite member" and the imported list: an
- * existing member is re-activated (and filled in where blank) instead of invited twice; otherwise
- * Supabase creates the login and sends the invite email, then the members row is saved.
- */
-async function sendInvite(p: InviteInput, invitedBy: string): Promise<{ ok: true; message: string; memberId: string } | { ok: false; error: string }> {
-  const admin = membersAdmin();
-  const { data: existing } = await admin.from("members").select("id, phone, business").eq("email", p.email).maybeSingle();
-  if (existing) {
-    await admin
-      .from("members")
-      .update({
-        status: "active",
-        first_name: p.first,
-        last_name: p.last,
-        ...(p.role ? { role: p.role } : {}),
-        ...(p.phone && !existing.phone ? { phone: p.phone } : {}),
-        ...(p.business && !existing.business ? { business: p.business } : {}),
-      })
-      .eq("id", existing.id);
-    return { ok: true, message: `${p.first} was already a member. Their membership is active.`, memberId: existing.id };
-  }
-
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(p.email, {
-    redirectTo: `${await origin()}${AUTH_LANDING}?next=${encodeURIComponent("/members")}`,
-    data: await inviteData(p.first),
-  });
-  if (error || !data.user) {
-    return {
-      ok: false,
-      error: /already|registered|exists/i.test(error?.message ?? "")
-        ? "That email already has an account. Ask Ed to link it."
-        : /rate|too many/i.test(error?.message ?? "")
-          ? "Email limit reached for this hour. Try the rest later."
-          : `Couldn’t send the invite: ${error?.message ?? "unknown error"}`,
-    };
-  }
-
-  const row: Record<string, unknown> = {
-    id: data.user.id,
-    email: p.email,
-    first_name: p.first,
-    last_name: p.last,
-    role: p.role,
-    phone: p.phone,
-    status: "active",
-    invited_by: invitedBy,
-  };
-  if (p.business) row.business = p.business;
-  const { error: rowError } = await admin.from("members").insert(row);
-  if (rowError) return { ok: false, error: `Invite sent, but saving the profile failed: ${rowError.message}` };
-  return { ok: true, message: `Invite sent to ${p.email}.`, memberId: data.user.id };
-}
-
 export async function inviteMember(form: FormData): Promise<MembersResult> {
   const session = await studio.requireAdmin();
   if (!membersAdminConfigured()) return { ok: false, error: "The members database isn’t connected yet." };
@@ -180,7 +107,7 @@ export async function inviteMember(form: FormData): Promise<MembersResult> {
 // ── The imported list: people waiting to be invited (Ed, 2026-12-22) ─────────────────────────
 
 /** One person on the "not invited yet" list. */
-export type RosterRow = { id: string; email: string; first_name: string; last_name: string; phone: string | null; business: string; created_at: string; last_error: string | null };
+export type RosterRow = { id: string; email: string; first_name: string; last_name: string; phone: string | null; business: string; created_at: string; last_error: string | null; invite_expires_at?: string | null };
 /** One row from a CSV, as Studio's import sends it. */
 export type RosterInput = { first_name: string; last_name: string; email: string; phone: string; business: string };
 
@@ -190,9 +117,18 @@ export async function listRoster(): Promise<{ ok: true; rows: RosterRow[] } | { 
   if (!membersAdminConfigured()) return { ok: false, error: "not-configured" };
   const { data, error } = await membersAdmin()
     .from("member_roster")
-    .select("id, email, first_name, last_name, phone, business, created_at, last_error")
+    .select("id, email, first_name, last_name, phone, business, created_at, last_error, invite_expires_at")
     .is("invited_at", null)
     .order("first_name");
+  // Before the invite-link migration runs, the list still loads (just without the link column).
+  if (error && /invite_expires_at/.test(error.message)) {
+    const plain = await membersAdmin()
+      .from("member_roster")
+      .select("id, email, first_name, last_name, phone, business, created_at, last_error")
+      .is("invited_at", null)
+      .order("first_name");
+    if (!plain.error) return { ok: true, rows: (plain.data ?? []) as RosterRow[] };
+  }
   if (error) return { ok: false, error: /member_roster|does not exist|schema cache/i.test(error.message) ? "missing" : error.message };
   return { ok: true, rows: (data ?? []) as RosterRow[] };
 }
@@ -331,4 +267,42 @@ export async function removeMember(id: string): Promise<MembersResult> {
   if (error) return { ok: false, error: error.message };
   revalidatePath("/admin/collective");
   return { ok: true };
+}
+
+// ── Invite links (Ed, 2026-12-21): George sends each person their own link himself ───────────
+
+const LINK_DAYS = 14;
+
+/**
+ * The invite link for people on the list, for George to send from his own email instead of the
+ * site's invite email. The same link comes back every time until it expires (14 days); then a new
+ * one is made. Nothing is sent and no login is made here: that happens when the person opens the
+ * link and presses the button (see lib/members/join-actions.ts).
+ */
+export async function inviteLinks(ids: string[]): Promise<{ ok: true; links: { id: string; name: string; email: string; link: string; expires: string }[] } | { ok: false; error: string }> {
+  await studio.requireAdmin();
+  if (!membersAdminConfigured()) return { ok: false, error: "The members database isn’t connected yet." };
+  if (!Array.isArray(ids) || !ids.length) return { ok: false, error: "Tick at least one person." };
+  const admin = membersAdmin();
+  const { data, error } = await admin
+    .from("member_roster")
+    .select("id, email, first_name, last_name, invited_at, invite_token, invite_expires_at")
+    .in("id", ids.slice(0, 1000));
+  if (error) return { ok: false, error: /invite_token|invite_expires_at/.test(error.message) ? "Run the invite link migration first (20261222000002)." : error.message };
+  const base = await origin();
+  const { randomBytes } = await import("node:crypto");
+  const now = Date.now();
+  const links = [];
+  for (const r of data ?? []) {
+    let token = r.invite_token as string | null;
+    let expires = r.invite_expires_at as string | null;
+    if (!token || !expires || new Date(expires).getTime() <= now) {
+      token = randomBytes(24).toString("base64url");
+      expires = new Date(now + LINK_DAYS * 86_400_000).toISOString();
+      const up = await admin.from("member_roster").update({ invite_token: token, invite_expires_at: expires }).eq("id", r.id);
+      if (up.error) return { ok: false, error: up.error.message };
+    }
+    links.push({ id: r.id as string, name: `${r.first_name} ${r.last_name}`.trim(), email: r.email as string, link: `${base}/members/join?t=${token}`, expires });
+  }
+  return { ok: true, links };
 }
