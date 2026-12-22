@@ -181,7 +181,9 @@ export async function bookRsvp(r: {
       await tag(contactId, [
         `rsvp-${r.production.slug}`,
         ...(r.paid ? ["paid-ticket", `ticket-${r.production.slug}`] : []),
-        r.member ? "source-members-area" : r.paid ? "source-website-ticket" : "source-website-rsvp",
+        // A ticket is a ticket, member or not: never "source-members-area", which room-booking
+        // automations listen for (Ed, 2026-12-22: a member's ticket set off "Member booking to invoice").
+        r.paid ? "source-website-ticket" : r.member ? "source-members-area" : "source-website-rsvp",
         ...(r.smsConsent ? ["sms-consent-yes"] : []),
       ]);
       const when = r.start.toLocaleString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
