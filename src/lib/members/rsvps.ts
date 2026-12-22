@@ -21,7 +21,8 @@ const EVENT = "sp-member-rsvps";
 const KEEP_AFTER_END_MS = 24 * 60 * 60 * 1000;
 
 /** appt: the HighLevel appointment a visitor booked from this browser (so it can be re-checked). */
-type Rsvp = { id: string; end?: number; party?: number; real?: boolean; appt?: string };
+/** paid: a ticket bought with Stripe from this browser (kept: the booking reaches HighLevel a moment later). */
+type Rsvp = { id: string; end?: number; party?: number; real?: boolean; appt?: string; paid?: boolean };
 type Rsvpable = { id: string; end: Date; rsvp?: { key: string; admission: string; going?: number } };
 
 let cache: Rsvp[] | null = null;
@@ -47,7 +48,7 @@ function read(): Rsvp[] {
       typeof x === "string"
         ? { id: x, end: endFromId(x) }
         : x && typeof x.id === "string"
-          ? { id: x.id, end: typeof x.end === "number" ? x.end : undefined, party: typeof x.party === "number" ? x.party : undefined, real: x.real === true, appt: typeof x.appt === "string" ? x.appt : undefined }
+          ? { id: x.id, end: typeof x.end === "number" ? x.end : undefined, party: typeof x.party === "number" ? x.party : undefined, real: x.real === true, appt: typeof x.appt === "string" ? x.appt : undefined, paid: x.paid === true }
           : null,
     )
     .filter((x): x is Rsvp => x !== null)
@@ -120,16 +121,30 @@ export function loadServerRsvps(): Promise<void> {
       const samples = read().filter((x) => !x.id.includes("@"));
       if (j.member) {
         const server = (j.rsvps ?? []).map((r): Rsvp => ({ id: r.key, end: endFromId(r.key), party: r.party, real: true }));
-        // The server is the record for real sessions; samples stay as they were.
-        write([...samples, ...server]);
+        // The server is the record for real sessions; samples stay as they were, and so does a
+        // ticket just paid for whose booking hasn't reached HighLevel yet.
+        const paid = read().filter((x) => x.paid && !server.some((s) => s.id === x.id));
+        write([...samples, ...server, ...paid]);
         return;
       }
       const live = new Set(j.live ?? []);
-      const kept = read().filter((x) => !x.id.includes("@") || (x.appt && live.has(x.appt)));
+      const kept = read().filter((x) => !x.id.includes("@") || x.paid || (x.appt && live.has(x.appt)));
       if (kept.length !== read().length) write(kept);
     })
     .catch(() => {});
   return loaded;
+}
+
+/** A ticket paid for with Stripe (the page they came back to says so): "You have a ticket" from now on. */
+export function markPaid(key: string) {
+  const cur = read();
+  if (cur.some((x) => x.id === key && x.paid)) return;
+  write([...cur.filter((x) => x.id !== key), { id: key, end: endFromId(key), party: 1, real: true, paid: true }]);
+}
+
+/** Is this one a paid ticket (so "Can't make it" means a refund, not a tap)? */
+export function isPaid(key: string): boolean {
+  return read().some((x) => x.id === key && x.paid);
 }
 
 export type RsvpPerson = { firstName: string; lastName?: string; email: string; phone: string; smsConsent?: boolean; typoConfirmed?: boolean };

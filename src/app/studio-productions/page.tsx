@@ -5,6 +5,7 @@ import Footer from "../components/Footer";
 import Reveal from "../components/Reveal";
 import JsonLd from "../components/JsonLd";
 import WhatsOn from "../components/widgets/WhatsOn";
+import TicketReturn from "../components/widgets/TicketReturn";
 import { buildPageMetadata, breadcrumbJsonLd } from "../../lib/seo";
 import { SHOW_SAMPLE_EVENTS, SITE_NAME } from "../../lib/site-config";
 import { getCalendarItems, getPublicEvents, getUpcomingAndPast } from "../../lib/events/public";
@@ -129,6 +130,7 @@ export default async function StudioProductionsPage() {
       </main>
       <Footer />
       {upcomingFm.map((fm) => <JsonLd key={fm.slug} data={eventJsonLd(fm)} />)}
+      <TicketReturn />
       <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Studio Productions", path: "/studio-productions" }])} />
     </>
   );

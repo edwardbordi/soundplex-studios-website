@@ -108,7 +108,16 @@ export type CalItem = {
    * the session's key (room@startMs, the same on the RSVP calendar), how people get in,
    * how many are going (from the room's RSVP calendar) and how many fit.
    */
-  rsvp?: { key: string; admission: "rsvp" | "ticket"; going?: number; capacity: number; ticketUrl?: string; ticketPrice?: string };
+  rsvp?: {
+    key: string;
+    admission: "rsvp" | "ticket";
+    going?: number;
+    capacity: number;
+    /** Tickets: "stripe" = pay by card on the site (Stripe Checkout); "link" = the production's own ticket link. */
+    pay?: "stripe" | "link";
+    ticketUrl?: string;
+    ticketPrice?: string;
+  };
 };
 
 /** One session's RSVP key: its room and start time. The RSVP calendars use the same pair. */

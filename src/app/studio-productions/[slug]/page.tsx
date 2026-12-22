@@ -17,10 +17,18 @@ import { buildPageMetadata, breadcrumbJsonLd } from "../../../lib/seo";
 import { SITE_NAME, SITE_TIMEZONE, SITE_URL } from "../../../lib/site-config";
 import { getAllEvents, getEventBySlug } from "../../../lib/events/events";
 import { kindLabel } from "../../../lib/events/schema";
-import { ROOM_NAMES } from "../../../lib/events/public";
+import { ROOM_NAMES, getProductionDates, isRunning } from "../../../lib/events/public";
+import { dollars } from "../../../lib/events/productions";
+import { describeRepeat } from "../../../lib/events/schedule";
+import ProductionDates from "../../components/widgets/ProductionDates";
+import TicketReturn from "../../components/widgets/TicketReturn";
 import { eventJsonLd } from "../event-jsonld";
 
-/** /studio-productions/[slug] — one production. Public events only. */
+/**
+ * /studio-productions/[slug] — one production. Public ones only. A one-off shows its date; a
+ * running one (repeats, or dated in HighLevel) shows its pattern and its upcoming dates. Either
+ * way each upcoming date has the RSVP / ticket panel (Ed, 2026-12-22).
+ */
 
 /** Six hours after it started, the tickets button and "add to calendar" come off. */
 function isOver(start: Date): boolean {
@@ -51,7 +59,20 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   if (!item || item.frontmatter.visibility !== "public") notFound();
   const fm = item.frontmatter;
   const when = eventWhen(fm, { defaultZone: SITE_TIMEZONE });
-  const past = isOver(when.start);
+  const running = isRunning(fm);
+  const dates = await getProductionDates(fm.slug);
+  const past = running ? false : isOver(when.start);
+  const next = dates[0] ? new Date(dates[0].startISO) : null;
+  const t = (d: Date) => d.toLocaleTimeString("en-US", { timeZone: SITE_TIMEZONE, hour: "numeric", minute: "2-digit" });
+  const repeatText = describeRepeat(fm);
+  const whenText = !running
+    ? formatWhen(when)
+    : repeatText && next && dates[0]
+      ? `${repeatText}, ${t(next)} to ${t(new Date(dates[0].endISO))}`
+      : next
+        ? `Next: ${next.toLocaleDateString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric" })}, ${t(next)}`
+        : "New dates coming soon";
+  const priceText = fm.admission === "ticket" && fm.ticketPrice !== undefined ? dollars(fm.ticketPrice) : fm.admission === "rsvp" && !past ? "Free, RSVP below" : fm.price;
   const room = fm.venue ?? "wood-room";
   const roomName = ROOM_NAMES[room] ?? room;
   const gcal = new URL("https://calendar.google.com/calendar/render");
@@ -102,10 +123,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               </Reveal>
               <Reveal eager delay={160}>
                 <dl className="evp__facts">
-                  <dt>When</dt><dd><time dateTime={when.start.toISOString()}>{formatWhen(when)}</time></dd>
+                  <dt>When</dt><dd>{running ? whenText : <time dateTime={when.start.toISOString()}>{whenText}</time>}</dd>
                   <dt>Where</dt><dd><Link href={`/rooms/${room}`} className="evp__roomlink">{roomName}</Link>, SoundPlex · 6713 Rudderow Ave, Pennsauken</dd>
                   {fm.producer && <><dt>Presented by</dt><dd>{fm.producer}</dd></>}
-                  {fm.price && <><dt>Price</dt><dd>{fm.price}</dd></>}
+                  {priceText && <><dt>Price</dt><dd>{priceText}</dd></>}
                   {fm.host && <><dt>Host</dt><dd>{fm.host}</dd></>}
                 </dl>
                 {fm.cancelled && fm.cancelledNote && <p className="evp__note">{fm.cancelledNote}</p>}
@@ -113,13 +134,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                   <p className="evp__note">Moved — see <Link href={`/studio-productions/${fm.rescheduledTo}`}>the new date</Link>.</p>
                 )}
                 <div className="evp__actions">
-                  {fm.url && !fm.cancelled && !fm.closed && !past && (
+                  {fm.url && fm.admission !== "ticket" && !dates.some((d) => d.rsvp) && !fm.cancelled && !fm.closed && !past && (
                     <a href={fm.url} target="_blank" rel="noopener noreferrer" className="evp__btn group">
                       {/* No "Get tickets" (George, 2026-11-23: nothing sold to the public). */}
                       {fm.ticketLabel && !/ticket/i.test(fm.ticketLabel) ? fm.ticketLabel : "Reserve a spot"}<OutboundArrow />
                     </a>
                   )}
-                  {!past && !fm.cancelled && (
+                  {!past && !running && !fm.cancelled && (
                     <span className="evp__cal">
                       <span className="evp__cal-label">Add to calendar</span>
                       <a href={`/studio-productions/${fm.slug}/invite.ics`} className="evp__cal-link">Apple / Outlook</a>
@@ -132,6 +153,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 )}
               </Reveal>
             </header>
+
+            {!item.content && <p className="evp__body mt-8 text-[17px] leading-relaxed text-white/80">{fm.summary}</p>}
+
+            {!fm.cancelled && <ProductionDates items={dates} />}
 
             {item.content && (
               <div className="blog-prose evp__body">
@@ -147,7 +172,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </article>
       </main>
       <Footer />
-      <JsonLd data={eventJsonLd(fm)} />
+      {!running && <JsonLd data={eventJsonLd(fm)} />}
+      <TicketReturn />
       <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Studio Productions", path: "/studio-productions" }, { name: fm.title, path: `/studio-productions/${fm.slug}` }])} />
     </>
   );

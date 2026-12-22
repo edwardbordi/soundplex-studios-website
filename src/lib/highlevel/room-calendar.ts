@@ -11,7 +11,7 @@ import { askHighLevel, roomCalendars } from "./ask";
  * within about a minute without hammering the API. With no HighLevel env (or no room calendars)
  * it returns nothing and never calls out, so `next build` works with zero secrets.
  *
- * What each booking IS (public or not, description, kind) comes from content/series; see
+ * What each booking IS (public or not, description, kind) comes from Studio Productions; see
  * lib/events/public.ts. This file only fetches and normalizes.
  */
 

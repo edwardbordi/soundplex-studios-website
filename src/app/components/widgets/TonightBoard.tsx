@@ -712,7 +712,7 @@ function Seats({ e, leftCount, member }: { e: VenueEvent; leftCount: number; mem
     <div className="mt-4 max-w-sm">
       <div className="flex justify-between text-[12.5px]">
         <span className="text-white/60">{leftCount <= 10 ? `Only ${leftCount} tickets left` : `${leftCount} of ${c} tickets left`}</span>
-        {member ? (
+        {member && e.sample ? (
           <span className="text-white/45">
             <s className="text-white/30">{e.price}</s> <span style={{ color: GOLD }}>{ticketPrice(e, true)} member price</span>
           </span>

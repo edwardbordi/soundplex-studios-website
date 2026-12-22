@@ -5,7 +5,9 @@ import { kindLabel, type EventItem } from "./schema";
 import { ROOM_NAMES, type EventCard, type CalItem } from "./constants";
 import { getRoomBookings } from "../highlevel/room-calendar";
 import { getRsvpCounts } from "../highlevel/rsvp";
-import { fromRoomBookings } from "../series/to-calendar";
+import { stripeConfigured } from "../stripe";
+import { fromRoomBookings } from "./from-bookings";
+import { calItemFor, ownSlots, productionsByTitle } from "./productions";
 
 // Server-only. Client widgets import ROOM_NAMES / EventCard from ./constants, never from here.
 export { ROOM_NAMES, type EventCard };
@@ -29,36 +31,31 @@ export async function getCalendarItems(now = new Date()): Promise<CalItem[]> {
   // Whole days, so every page in a render asks HighLevel the exact same thing (Next shares one answer).
   const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 93).getTime();
   const [bookings, going] = await Promise.all([getRoomBookings(new Date(from), new Date(to)), getRsvpCounts(new Date(from), new Date(to))]);
-  const out: CalItem[] = fromRoomBookings(bookings, undefined, going);
-  for (const { frontmatter: fm } of getAllEvents()) {
-    const when = eventWhen(fm, { defaultZone: SITE_TIMEZONE });
-    const start = when.start.getTime();
-    if (start < from || start > to) continue;
-    const end = (when.end ?? new Date(start + 2 * 3_600_000)).toISOString();
-    const base = { id: fm.slug, room: fm.venue ?? "wood-room", startISO: when.start.toISOString(), endISO: end };
-    if (fm.visibility === "private") {
-      out.push({ ...base, title: "Private booking", kind: "private", kindLabel: "Private", visibility: "private" });
-      continue;
+  const all = getAllEvents().map((e) => e.frontmatter);
+  const opts = { going, stripe: stripeConfigured(), now: now.getTime() };
+  // HighLevel's appointments first: each one shows once, with its production's details.
+  const out: CalItem[] = fromRoomBookings(bookings, productionsByTitle(all), opts);
+  // Then the dates productions set in Studio that HighLevel doesn't hold (yet): the site books
+  // them within minutes (lib/highlevel/production-sync.ts), and they show from the start.
+  const taken = new Set(bookings.filter((b) => b.source === "appointment").map((b) => `${b.room}@${b.start.getTime()}`));
+  for (const fm of all) {
+    for (const slot of ownSlots(fm, new Date(from), new Date(to))) {
+      const k = `${slot.room}@${slot.start.getTime()}`;
+      if (taken.has(k)) continue;
+      taken.add(k);
+      out.push(calItemFor(fm, { id: `${fm.slug}-${slot.room}-${slot.start.getTime()}`, room: slot.room, start: slot.start, end: slot.end }, opts));
     }
-    out.push({
-      ...base,
-      ...(fm.visibility === "public" ? { slug: fm.slug } : {}),
-      title: fm.title,
-      kind: fm.kind ?? "other",
-      kindLabel: kindLabel(fm),
-      visibility: fm.visibility === "members" ? "members" : "public",
-      summary: fm.summary,
-      ...(fm.price ? { price: fm.price } : {}),
-      ...(fm.url ? { url: fm.url } : {}),
-      ...(fm.ticketLabel ? { ticketLabel: fm.ticketLabel } : {}),
-      ...(fm.hostNote ? { hostNote: fm.hostNote } : {}),
-      ...(fm.producer ? { producer: fm.producer } : {}),
-      ...(fm.heroImage ? { heroImage: fm.heroImage, heroImageAlt: fm.heroImageAlt ?? fm.title } : {}),
-      ...(fm.cancelled ? { cancelled: true } : {}),
-      ...(fm.closed ? { closed: true } : {}),
-    });
   }
   return out.sort((a, b) => a.startISO.localeCompare(b.startISO));
+}
+
+/** A running production (repeats, or dated in HighLevel): its page lists its dates, it's never "past". */
+export const isRunning = (fm: EventItem) => fm.dates === "highlevel" || fm.repeat !== "none";
+
+/** One production's dates on the calendar (its page's "Upcoming dates"), soonest first. */
+export async function getProductionDates(slug: string, now = new Date()): Promise<CalItem[]> {
+  const items = await getCalendarItems(now);
+  return items.filter((i) => i.slug === slug && Date.parse(i.endISO) > now.getTime());
 }
 
 export function toCard(fm: EventItem): EventCard {
@@ -94,6 +91,7 @@ export function toCard(fm: EventItem): EventCard {
 }
 
 export function getUpcomingAndPast(now = new Date()) {
-  const { upcoming, past } = splitEvents(getPublicEvents(), now, { defaultZone: SITE_TIMEZONE });
+  // Running productions are neither: their dates come from the calendar, not one date.
+  const { upcoming, past } = splitEvents(getPublicEvents().filter((e) => !isRunning(e)), now, { defaultZone: SITE_TIMEZONE });
   return { upcoming: upcoming.map(toCard), past: past.map(toCard) };
 }

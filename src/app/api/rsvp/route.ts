@@ -2,15 +2,12 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { isAllowedOrigin } from "../../../lib/api-guard";
 import { checkEmail } from "../../../lib/email";
-import { getRoomBookings } from "../../../lib/highlevel/room-calendar";
-import { RSVP_TAG, bookRsvp, cancelRsvp, liveRsvps, myRsvps, rsvpCalendars } from "../../../lib/highlevel/rsvp";
+import { RSVP_TAG, bookRsvp, cancelRsvp, liveRsvps, myRsvps } from "../../../lib/highlevel/rsvp";
 import { currentMember } from "../../../lib/members/server";
-import { titleKey } from "../../../lib/series/schema";
-import { seriesByTitle } from "../../../lib/series/series";
-import { ROOM_CAPACITY } from "../../../lib/events/constants";
+import { findSession as findLiveSession } from "../../../lib/events/sessions";
 
 /**
- * /api/rsvp — RSVPs to recurring productions, into the room's HighLevel RSVP calendar
+ * /api/rsvp — free RSVPs to Studio Productions, into the room's HighLevel RSVP calendar
  * (lib/highlevel/rsvp.ts).
  *   GET     the signed-in member's RSVPs ({ member, rsvps: [{ key, party }] })
  *   POST    RSVP (or change party size). A signed-in member books as themselves (profile
@@ -44,18 +41,13 @@ const ipOf = (req: Request) => {
   return fwd ? fwd.split(",")[0].trim() : (req.headers.get("x-real-ip") ?? "unknown");
 };
 
-/** The real session behind a key, and its production — or why not. */
+/** The real session behind a key, and its production (lib/events/sessions.ts), when it takes free RSVPs. */
 async function findSession(key: string) {
-  const [room, ms] = key.split("@");
-  const startMs = Number(ms);
-  if (!rsvpCalendars()[room]) return { error: "RSVPs aren't open for this room yet." } as const;
-  const bookings = await getRoomBookings(new Date(startMs - 3_600_000), new Date(startMs + 3_600_000));
-  const b = bookings.find((x) => x.room === room && x.source === "appointment" && x.start.getTime() === startMs);
-  const s = b ? seriesByTitle().get(titleKey(b.title)) : undefined;
-  if (!b || !s || !s.ready || s.visibility === "private") return { error: "That session isn't on the calendar anymore." } as const;
-  if (s.admission !== "rsvp") return { error: s.admission === "ticket" ? "This one needs a ticket." : "No RSVP needed for this one. Just come." } as const;
-  if (b.end.getTime() < Date.now()) return { error: "That session is over." } as const;
-  return { room, booking: b, production: { slug: s.slug, title: s.title, capacity: s.capacity ?? ROOM_CAPACITY[room] ?? 50 }, membersOnly: s.visibility === "members" } as const;
+  const found = await findLiveSession(key);
+  if ("error" in found) return found;
+  const fm = found.production;
+  if (fm.admission !== "rsvp") return { error: fm.admission === "ticket" ? "This one needs a ticket." : "No RSVP needed for this one. Just come." } as const;
+  return { room: found.room, booking: { start: found.start, end: found.end }, production: { slug: fm.slug, title: fm.title, capacity: found.capacity }, membersOnly: found.membersOnly } as const;
 }
 
 export async function GET(request: Request) {

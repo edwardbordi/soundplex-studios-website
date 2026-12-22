@@ -6,17 +6,17 @@
  * a schema cannot say about itself: where files live, how they are named, which field
  * is the body.
  *
- * SoundPlex has five types: Blog posts, Events (Studio Productions), Recurring productions,
- * Rooms, Members (the Connection Wall). George and his team edit all five.
+ * SoundPlex has four types: Blog posts, Studio Productions (every production, one-off or running;
+ * Recurring productions merged in, Ed 2026-12-22), Rooms, Members (the Connection Wall).
  */
 
 import { defineContentType } from "@realiizlabs/admin/forms";
 import { eventRegistryDefaults, slugFilename } from "@realiizlabs/admin/events";
 import { postFrontmatterSchema } from "../blog/schema";
 import { eventFrontmatterSchema, EVENT_GROUPS_ON, ROOM_SLUGS } from "../events/schema";
+import { productionStatus } from "../events/status";
 import { roomFrontmatterSchema } from "../rooms/schema";
 import { memberFrontmatterSchema } from "../members/schema";
-import { seriesFrontmatterSchema } from "../series/schema";
 
 export const posts = defineContentType({
   id: "posts",
@@ -36,21 +36,38 @@ const eventDefaults = eventRegistryDefaults({ with: [...EVENT_GROUPS_ON] });
 export const events = defineContentType({
   id: "events",
   label: "Studio Productions",
-  singular: "Event",
+  singular: "Production",
   schema: eventFrontmatterSchema,
   folder: "content/events",
   filename: slugFilename,
   body: null,
   ...eventDefaults,
-  // Our fields slot in after the package's core order; the groups keep the package's.
-  order: [...eventDefaults.order, "visibility", "producer", "mood"],
+  // The when: how the dates are set, then the date, times, room and repeat (Ed, 2026-12-22).
+  order: [
+    ...eventDefaults.order.filter((f) => !["date", "startTime", "endTime", "timezone", "venue", "url"].includes(f)),
+    "visibility",
+    "producer",
+    "dates",
+    "date",
+    "startTime",
+    "endTime",
+    "venue",
+    "repeat",
+    "repeatUntil",
+    "skipDates",
+    "mood",
+  ],
   groups: [
-    { label: "Tickets", fields: ["url", "ticketLabel", "price", "rsvpUrl", "capacity", "closed", "private"] },
+    { label: "How people get in", fields: ["admission", "ticketPrice", "capacity", "closed"] },
     { label: "For the room", fields: ["hostNote", "hostVideoUrl", "host", "recordingUrl", "slidesUrl"] },
     ...eventDefaults.groups.filter((g) => !["Tickets & RSVP", "Appearance details"].includes(g.label)),
-    { label: "Import", fields: ["legacyUrl"] },
+    { label: "Booked in HighLevel", fields: ["alsoMatches"] },
+    { label: "Older ticket links", fields: ["url", "ticketLabel", "price", "rsvpUrl", "private", "timezone"] },
+    { label: "Internal (never on the site)", fields: ["notes", "legacyUrl"] },
   ],
   options: { venue: () => [...ROOM_SLUGS] },
+  // The list's Status pill says when it's on and how people get in (Ed, 2026-12-22).
+  status: (fm) => productionStatus(fm),
 });
 
 export const rooms = defineContentType({
@@ -87,31 +104,14 @@ export const members = defineContentType({
   ],
 });
 
-/** Recurring productions: the details for bookings that live in the rooms' HighLevel calendars. */
-export const series = defineContentType({
-  id: "series",
-  label: "Recurring productions",
-  singular: "Recurring production",
-  schema: seriesFrontmatterSchema,
-  folder: "content/series",
-  filename: (fm) => `${String(fm.slug)}.mdx`,
-  body: null,
-  images: ["heroImage"],
-  order: ["title", "slug", "ready", "visibility", "kind", "summary", "producer", "hostNote", "heroImage", "heroImageAlt"],
-  groups: [
-    { label: "RSVPs & tickets", fields: ["admission", "capacity", "ticketUrl", "ticketPrice"] },
-    { label: "Internal (never on the site)", fields: ["host", "notes", "alsoMatches"] },
-  ],
-});
 
-export const contentTypes = { posts, events, series, rooms, members } as const;
+export const contentTypes = { posts, events, rooms, members } as const;
 export type ContentTypeId = keyof typeof contentTypes;
 
 /** Where a published item lives on the public site, per type — a type with no page of its own is simply absent. */
 export const PUBLIC_URLS: Record<string, (slug: string) => string | null> = {
   posts: (slug) => `/blog/${slug}`,
   events: (slug) => `/studio-productions/${slug}`,
-  series: () => null,
   rooms: (slug) => `/rooms/${slug}`,
   members: () => null,
 };

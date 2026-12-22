@@ -5,14 +5,16 @@
  *
  * Prints, per room: how many bookings HighLevel returned for the site's window (1st of last
  * month to 3 months out), each one's date, time and title, whether it matched a recurring
- * production in content/series, and how it will show on the site. Also prints any HighLevel
+ * production in Studio Productions (content/events), and how it will show on the site. Also prints any HighLevel
  * fields that look like a repeat rule, so we can see whether HighLevel sends each date of a
  * repeating appointment or only the first. Reads only; changes nothing. Prints no secrets.
  */
 import { getRoomBookings } from "../src/lib/highlevel/room-calendar";
 import { askHighLevel, roomCalendars } from "../src/lib/highlevel/ask";
 import { getRsvpCounts, rsvpCalendars } from "../src/lib/highlevel/rsvp";
-import { fromRoomBookings } from "../src/lib/series/to-calendar";
+import { fromRoomBookings } from "../src/lib/events/from-bookings";
+import { productionsByTitle } from "../src/lib/events/productions";
+import { getAllEvents } from "../src/lib/events/events";
 import { SITE_TIMEZONE } from "../src/lib/site-config";
 
 async function main() {
@@ -27,7 +29,7 @@ async function main() {
   console.log(`Window: ${from.toDateString()} → ${to.toDateString()}\n`);
 
   const bookings = await getRoomBookings(from, to);
-  const items = fromRoomBookings(bookings);
+  const items = fromRoomBookings(bookings, productionsByTitle(getAllEvents().map((e) => e.frontmatter)));
   const fmt = (d: Date) =>
     d.toLocaleString("en-US", { timeZone: SITE_TIMEZONE, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
