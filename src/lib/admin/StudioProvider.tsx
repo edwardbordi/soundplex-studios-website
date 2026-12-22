@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { StudioProvider as Provider, type StudioActions } from "@realiizlabs/admin/studio-ui";
 import { SITE_NAME } from "../site-config";
 import { contentTypes } from "./content-types";
+// SoundPlex's own Help center articles (what goes in Studio vs HighLevel): added on load.
+import "./site-help";
 
 /**
  * Hands the package the two things it cannot import: this site's registry
