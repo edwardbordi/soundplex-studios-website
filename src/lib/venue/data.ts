@@ -256,7 +256,8 @@ export function teaserFor(e: VenueEvent): { poster: string; clip: string } | nul
 export const MEMBER_DISCOUNT = 0.2;
 export const priceNum = (e: VenueEvent) => Number(e.price.replace(/[^\d.]/g, "")) || 0;
 export const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
-export const ticketPrice = (e: VenueEvent, member: boolean) => (member ? money(Math.round(priceNum(e) * (1 - MEMBER_DISCOUNT) * 100) / 100) : e.price);
+// The member discount is the demo's, for the made-up samples only: real productions have one price (Ed, 2026-12-22).
+export const ticketPrice = (e: VenueEvent, member: boolean) => (member && e.sample ? money(Math.round(priceNum(e) * (1 - MEMBER_DISCOUNT) * 100) / 100) : e.price);
 
 /** "Book a room" — SoundPlex uses the guided survey, not the demo's quick form. */
 export const bookRoomHref = (room?: string) => `/start?path=room${room ? `&room=${room}` : ""}`;

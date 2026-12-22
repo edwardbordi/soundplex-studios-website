@@ -10,8 +10,9 @@ import Check from "./Check";
  * RSVP / ticket for one real production, in What's On's event sheet (Ed, 2026-12-19: members +
  * public, the 5 Degrees way). Free RSVP: a signed-in member taps once; a visitor fills a short
  * form (name, email, mobile, party size, optional text consent). Either way it lands in HighLevel
- * as an appointment on the room's RSVP calendar (/api/rsvp). Ticket: a Buy button to the
- * production's HighLevel payment page, which books onto the same calendar.
+ * as an appointment on the room's RSVP calendar (/api/rsvp). Ticket (Ed, 2026-12-22): the same
+ * details (a member skips them), then Stripe's payment page (/api/tickets); they're booked onto
+ * the same calendar only once paid. A production with only its own ticket link gets a button to it.
  */
 
 const ACCENT = "#d4a030";
@@ -69,7 +70,9 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
       </p>
     ) : null;
 
-  if (rsvp.admission === "ticket") {
+  const ticket = rsvp.admission === "ticket";
+  const priceTag = rsvp.ticketPrice ? ` · ${rsvp.ticketPrice}` : "";
+  if (ticket && rsvp.pay !== "stripe") {
     return rsvp.ticketUrl ? (
       <div className="w-full">
         <a href={rsvp.ticketUrl} target="_blank" rel="noopener" className="inline-block rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505]" style={{ background: ACCENT }}>
@@ -80,7 +83,30 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
     ) : null;
   }
 
+  /** A ticket: open Stripe's payment page. Nothing is booked until Stripe says it's paid. */
+  const buy = async (person?: RsvpPerson) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: rsvp.key, page: location.pathname, ...(person ?? {}) }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string; field?: string; suggestion?: string };
+      if (j.ok && j.url) {
+        location.href = j.url;
+        return;
+      }
+      setError({ text: j.error ?? "Couldn’t open the payment page just now.", field: j.field, suggestion: j.suggestion });
+    } catch {
+      setError({ text: "No connection. Try again." });
+    }
+    setBusy(false);
+  };
+
   const send = async (person?: RsvpPerson) => {
+    if (ticket) return buy(person);
     setBusy(true);
     setError(null);
     const r = await toggleRsvp(e, { person });
@@ -97,7 +123,7 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
     return (
       <div className="w-full">
         <p className="inline-flex items-center gap-2 rounded-[4px] border border-[#4cc773]/50 bg-[#4cc773]/10 px-4 py-2.5 text-[14px] font-semibold text-[#7ee2a0]">
-          <Check /> You&apos;re going
+          <Check /> {ticket ? "You have a ticket" : "You're going"}
         </p>
         {sentTo !== null && (
           <p className="mt-3 text-[13.5px] leading-relaxed text-white/70" role="status">
@@ -113,7 +139,9 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
             . It has a link to cancel if your plans change. Not there? Check your spam folder.
           </p>
         )}
-        {member && (
+        {ticket ? (
+          <p className="mt-3 text-[13px] text-white/55">Can&apos;t make it? Call or text us about a refund.</p>
+        ) : member && (
           <button type="button" disabled={busy} onClick={() => send()} className="ml-3 text-[13px] text-white/55 underline underline-offset-4 hover:text-white disabled:opacity-50">
             Can&apos;t make it
           </button>
@@ -127,7 +155,7 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
   if (full) {
     return (
       <div className="w-full">
-        <p className="text-[14px] text-white/70">This one&apos;s full.</p>
+        <p className="text-[14px] text-white/70">{ticket ? "Sold out." : "This one's full."}</p>
         {countLine}
       </div>
     );
@@ -138,7 +166,7 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
     return (
       <div className="w-full">
         <button type="button" disabled={busy} onClick={() => send()} className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505] disabled:opacity-60" style={{ background: ACCENT }}>
-          {busy ? "Saving…" : "RSVP · Free"}
+          {busy ? (ticket ? "Opening payment…" : "Saving…") : ticket ? `Buy a ticket${priceTag}` : "RSVP · Free"}
         </button>
         {countLine}
         {error && <p className="mt-2 text-[13px] text-[#ff8a80]" role="alert">{error.text}</p>}
@@ -151,7 +179,7 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
     return (
       <div className="w-full">
         <button type="button" onClick={() => setFormOpen(true)} className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505]" style={{ background: ACCENT }}>
-          RSVP · Free
+          {ticket ? `Buy a ticket${priceTag}` : "RSVP · Free"}
         </button>
         {countLine}
       </div>
@@ -166,7 +194,7 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
         send({ firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), phone: f.phone.trim(), smsConsent: sms, typoConfirmed: typoOk });
       }}
     >
-      <p className="text-[14px] font-semibold">Save your spot</p>
+      <p className="text-[14px] font-semibold">{ticket ? "Who's the ticket for?" : "Save your spot"}</p>
       <div className="grid grid-cols-2 gap-2">
         <input className={field} placeholder="First name" autoComplete="given-name" required value={f.firstName} onChange={(x) => setF({ ...f, firstName: x.target.value })} />
         <input className={field} placeholder="Last name" autoComplete="family-name" value={f.lastName} onChange={(x) => setF({ ...f, lastName: x.target.value })} />
@@ -254,7 +282,9 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
       )}
       <input className={field} type="tel" placeholder="Mobile" autoComplete="tel" required value={f.phone} onChange={(x) => setF({ ...f, phone: x.target.value })} />
       {/* One person per RSVP (Ed, 2026-12-19): no "+1s", so every seat is a real contact with a reminder. */}
-      <p className="text-[12px] text-white/50">Bringing someone? Ask them to RSVP too, so we save them a seat.</p>
+      <p className="text-[12px] text-white/50">
+        {ticket ? "One ticket each. Next, you pay by card on a secure page, and your receipt comes by email." : "Bringing someone? Ask them to RSVP too, so we save them a seat."}
+      </p>
       <label className="flex items-start gap-2 text-[11px] leading-snug text-white/45">
         <input type="checkbox" checked={sms} onChange={(x) => setSms(x.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#d4a030]" />
         <span>
@@ -274,7 +304,7 @@ export default function RsvpPanel({ e, member, onDone }: { e: VenueEvent; member
       {error && error.field !== "email" && <p className="text-[13px] text-[#ff8a80]" role="alert">{error.text}</p>}
       <div className="flex items-center gap-3 pt-1">
         <button type="submit" disabled={busy} className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505] disabled:opacity-60" style={{ background: ACCENT }}>
-          {busy ? "Saving…" : "RSVP"}
+          {busy ? (ticket ? "Opening payment…" : "Saving…") : ticket ? `Continue to payment${priceTag}` : "RSVP"}
         </button>
         <button type="button" onClick={() => (setFormOpen(false), setError(null))} className="text-[13px] text-white/55 hover:text-white">
           Cancel

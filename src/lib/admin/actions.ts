@@ -6,8 +6,10 @@
  * Next compiles, so these wrappers exist here and the logic lives in the package.
  */
 
+import { after } from "next/server";
 import type { PublishInput } from "@realiizlabs/admin/studio";
 import { studio } from "./studio";
+import { syncProductionsFromMain } from "./sync-from-main";
 
 const a = () => studio.actions;
 
@@ -15,7 +17,13 @@ export async function updateStudio(number: number) { return a().updateStudio(num
 export async function nudgeBuild() { return a().nudgeBuild(); }
 export async function publishContent(input: PublishInput) { return a().publishContent(input); }
 export async function removeContent(input: { type: string; slug: string }) { return a().removeContent(input); }
-export async function mergeContentPr(number: number) { return a().mergeContentPr(number); }
+// After a Publish, book the rooms in HighLevel for productions dated in Studio (Ed, 2026-12-22),
+// once the response has gone back, so Publish stays as fast as it was.
+export async function mergeContentPr(number: number) {
+  const r = await a().mergeContentPr(number);
+  if (r.state === "merged") after(() => syncProductionsFromMain().then((rep) => console.log("[productions/sync after publish]", JSON.stringify(rep)), (e) => console.error("[productions/sync after publish]", e)));
+  return r;
+}
 export async function discardChange(number: number, branch: string) { return a().discardChange(number, branch); }
 export async function previewBody(markdown: string) { return a().previewBody(markdown); }
 export async function saveProfile(input: { name: string; displayName: string }) { return a().saveProfile(input); }

@@ -583,7 +583,7 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
                 <div className="flex gap-3">
                   <dt className="w-16 text-white/45">Cost</dt>
                   <dd>
-                    {member && /\$/.test(open.price) && !open.rsvp ? (
+                    {member && open.sample && /\$/.test(open.price) && !open.rsvp ? (
                       <>
                         <s className="text-white/40">{open.price}</s> <span className="font-semibold text-[#d4a030]">{ticketPrice(open, true)}</span>{" "}
                         <span className="text-white/55">member price</span>
@@ -637,7 +637,7 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
               )}
               {!locked(open) && !open.rsvp && (
                 <>
-                  {/\$/.test(open.price) ? (
+                  {(open.sample || open.url) && /\$/.test(open.price) ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -649,6 +649,13 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
                     >
                       Get tickets · {ticketPrice(open, member)}{member && " member price"}
                     </button>
+                  ) : !open.sample ? (
+                    // A real event that takes no sign-up ("How people get in: None", e.g. Gourmet Mama):
+                    // say so. The demo toggle below never reached HighLevel and only ever belonged to the
+                    // made-up samples (Ed, 2026-12-22: it said "You're going" to a signed-out visitor).
+                    <p className="self-center text-[14px] text-white/70">
+                      {open.end.getTime() < minute * 60_000 ? "This one has ended." : /\$/.test(open.price) ? "Tickets go on sale soon." : "No RSVP needed. Just come."}
+                    </p>
                   ) : (
                     <button
                       type="button"
@@ -823,7 +830,7 @@ function ListView({
                         {!locked(e) && e.price && <span className="sm:hidden"> · {e.price}</span>}
                       </span>
                     </span>
-                    <span className="w-20 shrink-0 text-right text-[13.5px] tabular-nums text-white/60 max-sm:hidden">{locked(e) ? "" : member && /\$/.test(e.price) && !e.rsvp ? <span className="text-[#d4a030]">{ticketPrice(e, true)}</span> : e.price}</span>
+                    <span className="w-20 shrink-0 text-right text-[13.5px] tabular-nums text-white/60 max-sm:hidden">{locked(e) ? "" : member && e.sample && /\$/.test(e.price) && !e.rsvp ? <span className="text-[#d4a030]">{ticketPrice(e, true)}</span> : e.price}</span>
                   </button>
                 </li>
               );

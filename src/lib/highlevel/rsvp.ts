@@ -88,6 +88,15 @@ async function session(calendarId: string, locationId: string, startMs: number) 
   return { appts: mine, seats: mine.reduce((s, e) => s + seatsOf(e), 0) };
 }
 
+/** Seats already taken for one session (fresh, uncached), or null if the room has no RSVP calendar or HighLevel didn't answer. */
+export async function seatsTaken(room: string, startMs: number): Promise<number | null> {
+  const cfg = askHighLevel();
+  const calendarId = rsvpCalendars()[room];
+  if (!cfg || !calendarId) return null;
+  const s = await session(calendarId, cfg.locationId, startMs);
+  return s ? s.seats : null;
+}
+
 const owners = new Map<string, string | null>();
 async function calendarOwner(calendarId: string): Promise<string | null> {
   const env = process.env.HIGHLEVEL_USER_ID?.trim(); // blank = absent (5 Degrees, 2026-09-16 outage)
@@ -118,6 +127,8 @@ export async function bookRsvp(r: {
   smsConsent: boolean;
   page: string;
   ip: string;
+  /** A paid ticket (Stripe, lib/stripe.ts): already paid for, so it's booked even if the room filled meanwhile. */
+  paid?: { amountCents: number; checkoutId: string };
 }): Promise<RsvpResult> {
   const cfg = askHighLevel();
   const calendarId = rsvpCalendars()[r.room];
@@ -128,7 +139,7 @@ export async function bookRsvp(r: {
       lastName: r.person.lastName,
       email: r.person.email || undefined,
       phone: r.person.phone || undefined,
-      source: r.member ? "Members area RSVP" : "soundplexstudios.com RSVP",
+      source: r.paid ? "soundplexstudios.com ticket" : r.member ? "Members area RSVP" : "soundplexstudios.com RSVP",
     });
     if (!contactId) return { ok: false, error: "Couldn't save your RSVP just now. Try again in a minute." };
 
@@ -136,7 +147,7 @@ export async function bookRsvp(r: {
     if (!s) return { ok: false, error: "Couldn't check the room just now. Try again in a minute." };
     const existing = s.appts.find((a) => a.contactId === contactId);
     const others = s.seats - (existing ? seatsOf(existing) : 0);
-    if (others + r.party > r.production.capacity) {
+    if (!r.paid && others + r.party > r.production.capacity) {
       const left = Math.max(0, r.production.capacity - others);
       return { ok: false, full: true, left, error: left ? `Only ${left} ${left === 1 ? "spot" : "spots"} left.` : "This one's full." };
     }
@@ -151,7 +162,7 @@ export async function bookRsvp(r: {
       // Just the production's name, so HighLevel messages can say {{appointment.title}} ("Kind Kamera")
       // (Ed, 2026-12-19). Who it is is the appointment's contact; the party size is in the description.
       title: `${r.production.title}${r.party > 1 ? ` (party of ${r.party})` : ""}`,
-      description: `${r.production.title}. Party of ${r.party}.${r.member ? " Member." : ""}`,
+      description: `${r.production.title}. Party of ${r.party}.${r.member ? " Member." : ""}${r.paid ? ` Paid ticket, $${(r.paid.amountCents / 100).toFixed(2)} (Stripe ${r.paid.checkoutId}).` : ""}`,
       startTime: r.start.toISOString(),
       endTime: r.end.toISOString(),
       appointmentStatus: "confirmed",
@@ -167,11 +178,17 @@ export async function bookRsvp(r: {
     }
 
     if (!existing) {
-      await tag(contactId, [`rsvp-${r.production.slug}`, r.member ? "source-members-area" : "source-website-rsvp", ...(r.smsConsent ? ["sms-consent-yes"] : [])]);
+      await tag(contactId, [
+        `rsvp-${r.production.slug}`,
+        ...(r.paid ? ["paid-ticket", `ticket-${r.production.slug}`] : []),
+        r.member ? "source-members-area" : r.paid ? "source-website-ticket" : "source-website-rsvp",
+        ...(r.smsConsent ? ["sms-consent-yes"] : []),
+      ]);
       const when = r.start.toLocaleString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
       await note(
         contactId,
-        `RSVP${r.member ? " (member)" : ""}: ${r.production.title}, ${when}${r.party > 1 ? `, party of ${r.party}` : ""}. From ${r.page}.` +
+        `${r.paid ? "Ticket" : "RSVP"}${r.member ? " (member)" : ""}: ${r.production.title}, ${when}${r.party > 1 ? `, party of ${r.party}` : ""}. From ${r.page}.` +
+          (r.paid ? ` Paid $${(r.paid.amountCents / 100).toFixed(2)} by card (Stripe ${r.paid.checkoutId}). Refunds are made in Stripe.` : "") +
           (r.member
             ? ""
             : r.smsConsent

@@ -61,11 +61,68 @@ export const EXTRA_FIELDS = z.object({
     .array(z.enum(MOODS.map((m) => m.value) as [Mood, ...Mood[]]))
     .default([])
     .meta({ label: "Kind of night", help: "Which prompts should find this event." }),
+  /**
+   * Where the dates come from (Ed, 2026-12-22: one list, one place to add a public event).
+   * studio: the date, times, room and repeat set here; the site books the room in HighLevel
+   * itself (lib/highlevel/production-sync.ts), so George never enters it twice.
+   * highlevel: George books it in HighLevel under this name (the older recurring productions,
+   * whose patterns live there); every matching appointment shows with these details.
+   */
+  dates: z.enum(["studio", "highlevel"]).default("studio").meta({
+    label: "Dates are set",
+    help: "Here: the date, time, room and repeat below, and the room is booked in HighLevel for you. In HighLevel: book it there under this exact name; the date below is just when it started.",
+  }),
+  repeat: z.enum(["none", "weekly", "every-2-weeks", "monthly"]).default("none").meta({
+    label: "Repeats",
+    help: "Weekly and every two weeks repeat on the same weekday. Monthly repeats on the same week of the month, like every 2nd Tuesday.",
+  }),
+  repeatUntil: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "write the date as YYYY-MM-DD")
+    .optional()
+    .meta({ label: "Repeats until", input: "date", help: "Optional. Leave empty to keep it going." }),
+  skipDates: z
+    .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "write each date as YYYY-MM-DD"))
+    .default([])
+    .meta({ label: "Skip these dates", help: "Optional. Days a repeating production doesn't happen (YYYY-MM-DD)." }),
+  /**
+   * How people get in. rsvp: free sign-up on the site → the room's RSVP calendar in HighLevel.
+   * ticket: paid with Stripe Checkout on the site; written to HighLevel only once paid.
+   * none: no sign-up, just come.
+   */
+  admission: z.enum(["rsvp", "ticket", "none"]).default("rsvp").meta({
+    label: "How people get in",
+    help: "RSVP: free, they sign up on the site. Ticket: they pay on the site by card. None: no sign-up, just come.",
+  }),
+  ticketPrice: z.number().min(1).max(1000).optional().meta({
+    label: "Ticket price ($)",
+    help: "Only for Ticket. Dollars, like 15 or 12.50.",
+  }),
+  alsoMatches: z.array(z.string().trim().min(1)).default([]).meta({
+    label: "Other HighLevel titles",
+    help: "Only for dates set in HighLevel: other appointment titles that mean this production.",
+  }),
+  /** Internal: never shown on the site. */
+  notes: z.string().trim().max(1000).optional().meta({ label: "Internal notes", help: "Never shown on the site." }),
   /** Where the record came from — the WordPress import carries its old URL for redirects. */
   legacyUrl: z.string().url().optional().meta({ label: "Old site URL", help: "Set by the import; leave alone." }),
 });
 
-export const eventFrontmatterSchema = base.extend(EXTRA_FIELDS.shape);
+export const eventFrontmatterSchema = base.extend(EXTRA_FIELDS.shape).superRefine((d, ctx) => {
+  // A production booked from here needs real times and a room, or there is nothing to book.
+  // Past productions are history (the imported ones have no end times), so only from today on.
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  if (d.dates === "studio" && !d.cancelled && (String(d.date) >= today || d.repeat !== "none")) {
+    if (!d.startTime) ctx.addIssue({ code: "custom", path: ["startTime"], message: "add a start time, so the room can be booked" });
+    if (!d.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "add an end time, so the room can be booked" });
+  }
+  if (d.admission === "ticket" && d.ticketPrice === undefined && !d.url) {
+    ctx.addIssue({ code: "custom", path: ["ticketPrice"], message: "add the ticket price" });
+  }
+  if (d.repeat !== "none" && d.dates === "highlevel") {
+    ctx.addIssue({ code: "custom", path: ["repeat"], message: "repeats are set in HighLevel for this one" });
+  }
+});
 
 type BaseFrontmatter = EventFrontmatter<(typeof EVENT_GROUPS_ON)[number], EventKind>;
 /** What a parsed event looks like: the package's fields for our groups and kinds, plus ours. */
