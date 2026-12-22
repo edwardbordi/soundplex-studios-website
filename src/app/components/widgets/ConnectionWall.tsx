@@ -3,7 +3,7 @@
 import Image from "next/image";
 import ForwardArrow from "../ForwardArrow";
 import BackArrow from "../BackArrow";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { WallMember as Member, WallConnection as Connection } from "../../../lib/members/members";
 
 /**
@@ -214,7 +214,13 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
         </div>
       </div>
 
-      <div ref={stageRef} className={`wall__stage${zoomed ? " is-zoomed" : ""}${story ? " has-story" : ""}`}>
+      <div
+        ref={stageRef}
+        className={`wall__stage${zoomed ? " is-zoomed" : ""}${story ? " has-story" : ""}`}
+        // The stage grows a row at a time as members join (Ed, 2026-12-22: a third row was cut off).
+        // Six to a row on a computer, three on a phone; at least one row, so a short wall is short.
+        style={{ "--wall-rows": Math.max(1, Math.ceil(MEMBERS.length / 6)), "--wall-rows-phone": Math.max(1, Math.ceil(MEMBERS.length / 3)) } as CSSProperties}
+      >
         {/* The wall — a plane the camera moves over. Tiles keep their layout positions;
             only the plane's transform changes, so the move reads as one camera glide. */}
         <div
