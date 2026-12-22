@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Button, Card, StatusPill } from "@realiizlabs/admin/shell";
-import { importRoster, inviteFromRoster, refreshMembersPage, removeFromRoster, type RosterRow } from "@/lib/members/admin-actions";
+import { importRoster, inviteFromRoster, inviteLinks, refreshMembersPage, removeFromRoster, type RosterRow } from "@/lib/members/admin-actions";
 import { parseMemberCsv, type ParsedMember } from "@/lib/members/csv";
 import { formatPhone } from "@/lib/phone";
 
@@ -10,6 +10,10 @@ import { formatPhone } from "@/lib/phone";
  * Studio → Members: the imported list (Ed, 2026-12-22). Load everyone from a CSV first (no emails,
  * no logins), then invite one, some or all when ready. Invites go one at a time with progress,
  * through the same path as "Invite member", so each person gets the invite email and the wizard.
+ *
+ * Or (Ed, 2026-12-21) copy each person's own invite link and send it from an email address with a
+ * good sending history, so nothing lands in spam while the site's sending address warms up. The
+ * link lasts two weeks; the account is made when they open it and press the button.
  */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type Preview = ParsedMember & { status: "new" | "member" | "listed" | "bad" | "dupe"; pick: boolean };
@@ -36,6 +40,8 @@ export default function RosterPanel({
   const [summary, setSummary] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>(Object.fromEntries(initial.filter((r) => r.last_error).map((r) => [r.id, r.last_error as string])));
+  const [linked, setLinked] = useState<Set<string>>(new Set(initial.filter((r) => r.invite_expires_at && new Date(r.invite_expires_at) > new Date()).map((r) => r.id)));
+  const [copied, setCopied] = useState<string | null>(null);
   const stop = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -121,6 +127,55 @@ export default function RosterPanel({
     setProgress(null);
     const sent = done - failed;
     setSummary(`${sent} invite${sent === 1 ? "" : "s"} sent${failed ? `, ${failed} didn’t go (reasons below)` : ""}${stop.current && done < ids.length ? `. Stopped with ${ids.length - done} left` : ""}.`);
+  };
+
+  // ── Invite links: copy one, copy everyone ticked, or download them all for a mail merge ──
+  const getLinks = async (ids: string[]) => {
+    setSummary(null);
+    const res = await inviteLinks(ids);
+    if (!res.ok) {
+      setSummary(null);
+      setErrors((e) => ({ ...e, [ids[0]]: res.error }));
+      return null;
+    }
+    setLinked((s) => new Set([...s, ...res.links.map((l) => l.id)]));
+    return res.links;
+  };
+  const flash = (key: string) => {
+    setCopied(key);
+    window.setTimeout(() => setCopied((c) => (c === key ? null : c)), 2000);
+  };
+  const copyOne = async (r: RosterRow) => {
+    const links = await getLinks([r.id]);
+    if (!links?.[0]) return;
+    await navigator.clipboard.writeText(links[0].link);
+    flash(r.id);
+  };
+  const copyPicked = async () => {
+    const links = await getLinks(rows.filter((r) => picked.has(r.id)).map((r) => r.id));
+    if (!links?.length) return;
+    await navigator.clipboard.writeText(links.map((l) => `${l.name} <${l.email}>\n${l.link}`).join("\n\n"));
+    flash("picked");
+    setSummary(`Copied ${links.length} invite link${links.length === 1 ? "" : "s"}. Each one works for that person only, for two weeks.`);
+  };
+  const downloadPicked = async () => {
+    const links = await getLinks(rows.filter((r) => picked.has(r.id)).map((r) => r.id));
+    if (!links?.length) return;
+    const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const csv = [
+      "First name,Last name,Email,Invite link,Link expires",
+      ...links.map((l) => {
+        const r = byId.get(l.id);
+        return [r?.first_name ?? "", r?.last_name ?? "", l.email, l.link, l.expires.slice(0, 10)].map(cell).join(",");
+      }),
+    ].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = "plex-invite-links.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setSummary(`Downloaded ${links.length} invite link${links.length === 1 ? "" : "s"}. Each one works for that person only, for two weeks.`);
   };
 
   const remove = async (r: RosterRow) => {
@@ -242,11 +297,17 @@ export default function RosterPanel({
             {(open || progress) && (
             <>
             <p className="mb-4 mt-2 text-sm" style={muted}>
-              Imported and waiting. Tick people and send their invite email when you’re ready; each one sets a password, then the welcome wizard walks them through their profile.
+              Imported and waiting. Send the invite email from here, or copy each person’s own invite link and send it yourself from your usual email. A link works for that one person, for two weeks. Either way, they choose a password, then the welcome wizard walks them through their profile.
             </p>
             <div className="mb-3 flex flex-wrap items-center gap-3">
               <Button variant="primary" disabled={busy || picked.size === 0} onClick={() => void send(rows.filter((r) => picked.has(r.id)).map((r) => r.id))}>
                 {picked.size ? `Send invite to ${picked.size}` : "Send invite"}
+              </Button>
+              <Button variant="secondary" disabled={busy || picked.size === 0} onClick={() => void copyPicked()}>
+                {copied === "picked" ? "Copied" : picked.size ? `Copy ${picked.size} link${picked.size === 1 ? "" : "s"}` : "Copy links"}
+              </Button>
+              <Button variant="ghost" disabled={busy || picked.size === 0} onClick={() => void downloadPicked()}>
+                Download links
               </Button>
               {progress && (
                 <>
@@ -288,12 +349,17 @@ export default function RosterPanel({
                       </td>
                       <td>
                         {name(r)}
+                        {linked.has(r.id) && !errors[r.id] && <div className="text-xs" style={muted}>Link made</div>}
                         {errors[r.id] && <div className="text-xs text-red-600">{errors[r.id]}</div>}
                       </td>
                       <td className="rz-muted">{r.business}</td>
                       <td className="rz-muted">{r.email}</td>
                       <td className="rz-muted rz-fit">{r.phone ?? ""}</td>
                       <td className="rz-fit">
+                        <button type="button" disabled={busy} onClick={() => void copyOne(r)} className={linkBtn}>
+                          {copied === r.id ? "Copied" : "Copy link"}
+                        </button>
+                        {" · "}
                         <button type="button" disabled={busy} onClick={() => void send([r.id])} className={linkBtn}>
                           Send invite
                         </button>
