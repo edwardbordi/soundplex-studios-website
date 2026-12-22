@@ -1233,7 +1233,8 @@ p, li,
 .wall__stage {
   position: relative;
   margin-top: 40px;
-  height: calc(56px + 2 * ((100vw - 170px) / 6 * 1.25 + 38px) + 18px);
+  /* --wall-rows comes from the component (one row per six members, at least two). */
+  height: calc(56px + var(--wall-rows, 2) * ((100vw - 170px) / 6 * 1.25 + 38px) + (var(--wall-rows, 2) - 1) * 18px);
   overflow: hidden;
   background:
     radial-gradient(ellipse 70% 60% at 50% 40%, rgba(212, 160, 48, 0.07), transparent 70%),
@@ -1255,7 +1256,7 @@ p, li,
   .wall__plane { grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 18px 16px; }
   /* Three columns, four rows: padding 36 + four rows of (column × 5/4 + 38) + three 12 gaps,
      column = (100vw − 32 − 24) / 3. */
-  .wall__stage { height: calc(36px + 4 * ((100vw - 56px) / 3 * 1.25 + 38px) + 36px); }
+  .wall__stage { height: calc(36px + var(--wall-rows-phone, 4) * ((100vw - 56px) / 3 * 1.25 + 38px) + (var(--wall-rows-phone, 4) - 1) * 12px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .wall__plane { transition: none; }

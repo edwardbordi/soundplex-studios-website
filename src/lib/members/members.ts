@@ -95,7 +95,9 @@ export async function getWallLive(): Promise<{ members: WallMember[]; connection
 
 /** The public wall: members who've agreed, and connections both sides agreed to. */
 export function getWall(): { members: WallMember[]; connections: WallConnection[] } {
-  const all = getAllMembers().filter((m) => m.permission);
+  // Placeholder profiles are off now that real members are joining (Ed, 2026-12-22). They stay in
+  // Studio, marked as placeholders, and never show on the public wall.
+  const all = getAllMembers().filter((m) => m.permission && !m.placeholder);
   const ok = new Set(all.map((m) => m.slug));
   const members: WallMember[] = all.map((m) => ({
     id: m.slug,
