@@ -19,6 +19,8 @@ export default async function ItemList({ params, searchParams }: {
   }
   const items = (await studio.readers.listItems(type)).map((i) => ({
     slug: i.slug, title: i.title, date: i.date, needsAttention: i.needsAttention, isNew: i.isNew,
+    // The row's own status pill (the registry's `status`, e.g. "Jan 8 · RSVP"): without it every row says Live.
+    status: i.status ?? null,
     liveUrl: studio.readers.publicUrlFor(type, i.slug),
     pending: i.pending ? { number: i.pending.number, state: i.pending.state, removal: i.pending.removal } : null,
   }));
