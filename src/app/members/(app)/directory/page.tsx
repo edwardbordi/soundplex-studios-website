@@ -1,3 +1,4 @@
+import { cleanServices, FULL_COLS, isMissingColumn } from "../../../../lib/members/full-profile";
 import { membersServer } from "../../../../lib/members/server";
 import Directory, { type DirMember } from "./Directory";
 
@@ -13,14 +14,22 @@ export default async function MembersDirectoryPage() {
   let list: DirMember[] = [];
   let meId = "";
   if (sb) {
-    const [{ data: auth }, { data }, { data: ok }] = await Promise.all([
-      sb.auth.getUser(),
-      sb.from("members").select("id, first_name, last_name, role, business, offers, looking, photo_url, socials, phone, contact_email").eq("status", "active").order("first_name"),
-      sb.rpc("messageable_ids"),
-    ]);
+    const BASE = "id, first_name, last_name, role, business, offers, looking, photo_url, socials, phone, contact_email";
+    const members = async () => {
+      // The full-profile columns (services, website…) once their migration has run; the older set until then.
+      const full = await sb.from("members").select(`${BASE}, ${FULL_COLS}`).eq("status", "active").order("first_name");
+      return isMissingColumn(full.error) ? sb.from("members").select(BASE).eq("status", "active").order("first_name") : full;
+    };
+    const [{ data: auth }, { data }, { data: ok }] = await Promise.all([sb.auth.getUser(), members(), sb.rpc("messageable_ids")]);
     meId = auth.user?.id ?? "";
     const canMsg = new Set(Array.isArray(ok) ? (ok as string[]) : []);
-    list = ((data ?? []) as Omit<DirMember, "can_message">[]).map((m) => ({ ...m, socials: Array.isArray(m.socials) ? m.socials : [], can_message: canMsg.has(m.id) }));
+    list = ((data ?? []) as unknown as (Omit<DirMember, "can_message" | "services"> & { services?: unknown })[]).map((m) => ({
+      ...m,
+      socials: Array.isArray(m.socials) ? m.socials : [],
+      services: cleanServices(m.services),
+      website: typeof m.website === "string" ? m.website : null,
+      can_message: canMsg.has(m.id),
+    }));
   }
   return <Directory list={list} meId={meId} />;
 }

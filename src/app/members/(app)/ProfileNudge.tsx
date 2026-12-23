@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { membersBrowser } from "../../../lib/members/browser";
+import { isMissingColumn } from "../../../lib/members/full-profile";
 import { profileProgress } from "../../../lib/members/profile";
 
 /**
  * "Finish your profile" on Now (Ed, 2026-12-21): shown until the profile is complete, with what's
- * missing and one tap to Settings. "Not now" hides it for a week on this device.
+ * missing and one tap to Settings. "Not now" hides it for a week on this device; the × closes it
+ * for good on this device (Ed, 2026-12-22: "they should be able to close it").
  */
 const KEY = "sp-profile-nudge-hidden";
+const CLOSED = "sp-profile-nudge-closed";
 const WEEK = 7 * 86_400_000;
 
 export default function ProfileNudge() {
@@ -17,6 +20,7 @@ export default function ProfileNudge() {
 
   useEffect(() => {
     try {
+      if (localStorage.getItem(CLOSED)) return;
       const at = Number(localStorage.getItem(KEY) || 0);
       if (at && Date.now() - at < WEEK) return;
     } catch {
@@ -28,7 +32,9 @@ export default function ProfileNudge() {
     void (async () => {
       const { data } = await sb.auth.getUser();
       if (!data.user) return;
-      const { data: row } = await sb.from("members").select("photo_url, portrait_url, role, bio, offers, looking").eq("id", data.user.id).maybeSingle();
+      const COLS = "photo_url, portrait_url, role, bio, offers, looking";
+      let { data: row, error } = await sb.from("members").select(`${COLS}, services, about`).eq("id", data.user.id).maybeSingle();
+      if (isMissingColumn(error)) ({ data: row, error } = await sb.from("members").select(COLS).eq("id", data.user.id).maybeSingle());
       if (!alive || !row) return;
       const p = profileProgress(row);
       if (p.percent < 100) setState({ percent: p.percent, missing: p.missing });
@@ -39,9 +45,9 @@ export default function ProfileNudge() {
   }, []);
 
   if (!state) return null;
-  const hide = () => {
+  const hide = (forGood = false) => {
     try {
-      localStorage.setItem(KEY, String(Date.now()));
+      localStorage.setItem(forGood ? CLOSED : KEY, String(Date.now()));
     } catch {
       /* fine */
     }
@@ -65,8 +71,11 @@ export default function ProfileNudge() {
         <Link href="/members/settings?tab=profile" className="rounded-[4px] bg-(--mx-gold) px-3.5 py-2 text-[13.5px] font-semibold text-[#141414] hover:brightness-110">
           Finish it
         </Link>
-        <button type="button" onClick={hide} className="text-[13.5px] text-(--mx-muted) hover:text-(--mx-text)">
+        <button type="button" onClick={() => hide()} className="text-[13.5px] text-(--mx-muted) hover:text-(--mx-text)">
           Not now
+        </button>
+        <button type="button" onClick={() => hide(true)} title="Don't show this again" aria-label="Close, and don't show this again" className="grid h-7 w-7 place-items-center rounded-full text-[18px] leading-none text-(--mx-faint) hover:bg-(--mx-hover) hover:text-(--mx-text)">
+          ×
         </button>
       </div>
     </div>

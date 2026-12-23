@@ -10,6 +10,9 @@ export type ProfileBits = {
   bio?: string | null;
   offers?: string | null;
   looking?: string | null;
+  /** Full profile (2026-12-22). Counted only where the caller loaded them, so an older list isn't marked down. */
+  services?: string[] | null;
+  about?: string | null;
 };
 
 export const PROFILE_ITEMS: { key: keyof ProfileBits; label: string }[] = [
@@ -19,13 +22,18 @@ export const PROFILE_ITEMS: { key: keyof ProfileBits; label: string }[] = [
   { key: "bio", label: "A line about you" },
   { key: "offers", label: "What you offer" },
   { key: "looking", label: "What you're looking for" },
+  { key: "services", label: "Services" },
+  { key: "about", label: "About you and your work" },
 ];
 
-const filled = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : typeof v === "string" && v.trim().length > 0);
+/** The newer items count only when the row has them (selected, and the migration has run). */
+const OPTIONAL_NEW = new Set<keyof ProfileBits>(["services", "about"]);
 
 export function profileProgress(m: ProfileBits): { done: number; total: number; percent: number; missing: string[] } {
-  const missing = PROFILE_ITEMS.filter((i) => !filled(m[i.key])).map((i) => i.label);
-  const total = PROFILE_ITEMS.length;
+  const items = PROFILE_ITEMS.filter((i) => !OPTIONAL_NEW.has(i.key) || i.key in m);
+  const missing = items.filter((i) => !filled(m[i.key])).map((i) => i.label);
+  const total = items.length;
   const done = total - missing.length;
   return { done, total, percent: Math.round((done / total) * 100), missing };
 }

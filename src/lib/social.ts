@@ -25,6 +25,25 @@ export const PLATFORMS: Record<PlatformId, { label: string; host: string; hosts:
   threads: { label: "Threads", host: "threads.net", hosts: ["threads.net", "threads.com"], path: (h) => `@${h}`, handle: /^[a-z0-9._]{1,30}$/i },
 };
 
+/** Words people put in front of a handle, and the platform each means. */
+const PREFIXES: Record<string, PlatformId> = {
+  ig: "instagram",
+  insta: "instagram",
+  instagram: "instagram",
+  tt: "tiktok",
+  tiktok: "tiktok",
+  fb: "facebook",
+  facebook: "facebook",
+  yt: "youtube",
+  youtube: "youtube",
+  li: "linkedin",
+  linkedin: "linkedin",
+  x: "x",
+  twitter: "x",
+  threads: "threads",
+  pinterest: "pinterest",
+};
+
 /** Platforms where we can really tell if an account exists. */
 export const CHECKABLE: PlatformId[] = ["youtube", "tiktok", "x"];
 
@@ -75,6 +94,17 @@ export function parseSocial(input: string): SocialInfo {
   const raw = input.trim();
   const base: SocialInfo = { raw, platform: null, handle: "", url: null, checkable: false };
   if (!raw) return base;
+
+  // A platform written before the handle (Ed, 2026-12-22: "@IG: coletteoswald" showed as plain text):
+  // "IG: name", "Instagram - @name", "insta name", "FB: name", "TT @name", "LinkedIn: name".
+  const prefixed = raw.match(/^@?\s*([a-z]+)\s*(?:[:\-–=]|\s|@)\s*@?\s*([^\s:/]+)$/i);
+  const alias = prefixed ? PREFIXES[prefixed[1].toLowerCase()] : undefined;
+  if (prefixed && alias) {
+    const handle = prefixed[2].replace(/^@+/, "");
+    const p = PLATFORMS[alias];
+    const problem = alias !== "facebook" && !p.handle.test(handle) ? `That doesn't look like a ${p.label} name` : undefined;
+    return { ...base, platform: alias, handle, url: `https://${p.host}/${p.path(handle)}`, problem, checkable: !problem && (alias === "tiktok" || alias === "x") };
+  }
 
   // A bare handle: "@rootandreach" or "rootandreach" (no dot-com anywhere).
   const looksLikeLink = /\.[a-z]{2,}(\/|$)/i.test(raw) || /^https?:\/\//i.test(raw);
@@ -138,6 +168,22 @@ export function socialLabel(info: SocialInfo): { platform: string | null; name: 
   if (info.platform) return { platform: PLATFORMS[info.platform].label, name: info.handle ? `@${info.handle}` : info.raw };
   if (info.url) return { platform: null, name: info.raw.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "") };
   return { platform: null, name: `@${info.handle}` };
+}
+
+/**
+ * What gets saved for an entry: a known platform as its clean link ("IG: coletteoswald" →
+ * "instagram.com/coletteoswald"); anything else as typed, trimmed. So the card always has a link.
+ */
+export function normalizeSocial(raw: string): string {
+  const info = parseSocial(raw);
+  if (info.platform && info.handle && !info.problem && info.url) return info.url.replace(/^https:\/\//, "");
+  return info.raw;
+}
+
+/** Is this entry a website (a link that isn't a social platform)? It shows as the web icon, not a chip. */
+export function isWebsite(raw: string): boolean {
+  const info = parseSocial(raw);
+  return !info.platform && !!info.url && !info.problem && !info.typoHost;
 }
 
 /** A clickable link for a saved entry (null for a bare handle with no platform). */

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Round icon buttons on a member card (Ed, 2026-10-30): call · email · message.
+ * Round icon buttons on a member card (Ed, 2026-10-30): call · email · message, and their website
+ * (Ed, 2026-12-22: a website shows here as a globe, not as a chip with the socials).
  *   Call and email open the phone's own app (tel: / mailto:), and only show when the member
  *   added them. Message opens a private conversation in the members area, and only shows when
  *   the member allows messages. Hover shows the number / address on desktop.
@@ -12,6 +13,7 @@ export const CONTACT_ICON = {
     "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z",
   mail: "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6",
   message: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  web: "M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20",
 };
 
 function Glyph({ d }: { d: string }) {
@@ -33,6 +35,7 @@ export default function ContactIcons({
   canMessage,
   onMessage,
   busy = false,
+  website,
 }: {
   name: string;
   phone?: string | null;
@@ -40,10 +43,14 @@ export default function ContactIcons({
   canMessage?: boolean;
   onMessage?: () => void;
   busy?: boolean;
+  /** Their website's link (already checked as a real link). */
+  website?: string | null;
 }) {
   const tel = phone?.trim();
   const mail = email?.trim();
-  if (!tel && !mail && !canMessage) return null;
+  const site = website?.trim();
+  if (!tel && !mail && !canMessage && !site) return null;
+  const siteName = site ? site.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "") : "";
   return (
     <div className="flex items-center gap-2">
       {canMessage &&
@@ -64,6 +71,11 @@ export default function ContactIcons({
       {mail && (
         <a href={`mailto:${mail}`} title={mail} aria-label={`Email ${name}, ${mail}`} className={QUIET}>
           <Glyph d={CONTACT_ICON.mail} />
+        </a>
+      )}
+      {site && (
+        <a href={site} target="_blank" rel="noopener noreferrer" title={siteName} aria-label={`${name}'s website, ${siteName}`} className={QUIET}>
+          <Glyph d={CONTACT_ICON.web} />
         </a>
       )}
     </div>
