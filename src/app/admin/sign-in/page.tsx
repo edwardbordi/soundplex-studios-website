@@ -7,8 +7,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const { error } = await searchParams;
   const frame = (body: React.ReactNode) => <StudioShellFrame siteName={SITE_NAME} logoUrl="/logos/favicon.svg" user={null} role={null} nav={[]}>{body}</StudioShellFrame>;
   if (!studio.isConfigured()) return frame(<StudioNotConfigured checks={adminSetup()} supportName={studio.config.supportName} siteName={SITE_NAME} />);
-  // No query string: Supabase matches this against its Redirect URLs allow-list EXACTLY.
-  const redirectTo = `${await studio.config.baseUrl()}/admin/auth/callback`;
+  // Through the Realiiz sign-in relay when the site has a broker (Studio 0.31+), else this site's own callback.
+  const redirectTo = await studio.signInRedirect();
   const { url, anonKey } = studio.config.env().identity;
   return frame(<StudioSignIn url={url} anonKey={anonKey} redirectTo={redirectTo} siteName={SITE_NAME} error={error} />);
 }
