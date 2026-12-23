@@ -78,7 +78,7 @@ export default async function RoomPage({ params }: { params: Promise<{ slug: str
           <header className="rmh">
             <Image src={r.heroImage} alt={r.heroImageAlt} fill priority sizes="100vw" className="rmh__img object-cover" />
             <div className="rmh__scrim" aria-hidden />
-            {/* The art on the walls, shoppable: gold dots on each piece for sale (lib/gallery/hotspots). */}
+            {/* The art on the walls: each piece opens its panel (lib/gallery/hotspots). */}
             <ShopSpots src={r.heroImage} />
             <div className="rmh__inner mx-auto max-w-6xl px-6">
               <Reveal eager><Link href="/rooms" className="evp__back rmh__back group"><BackArrow />All rooms</Link></Reveal>

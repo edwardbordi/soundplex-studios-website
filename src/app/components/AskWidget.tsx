@@ -40,6 +40,8 @@ type Turn = {
   fromButton?: boolean;
   /** When it was asked (ms), for the time dividers and the saved chat. */
   at?: number;
+  /** A text to George opened with its message already written. */
+  message?: string;
 };
 
 /** A quiet time line above a turn: at the top of the chat, and again after a 30-minute gap. */
@@ -224,7 +226,7 @@ function chipsFor(path: string, member = false): string[] {
   if (path.startsWith("/websites")) return ["What does a website cost?", "How does 'pay when you love it' work?", "What's included?"];
   if (path.startsWith("/start")) return ["Which room should I pick?", "What's the minimum booking?", "When will I hear back?"];
   if (path.startsWith("/about") || path.startsWith("/contact")) return ["What are your hours?", "Where do I park?", "Can I book a tour?"];
-  if (path.startsWith("/gallery")) return ["Is the art for sale?", "Who are the artists?", "Can I show my work here?"];
+  if (path.startsWith("/gallery")) return ["How do I ask about a piece?", "Who are the artists?", "Can I show my work here?"];
   return ["What can I book a room for?", "How much is a podcast session?", "What is the Plex Collective?"];
 }
 
@@ -469,6 +471,23 @@ export default function AskWidget() {
     return () => window.removeEventListener("sp:ask-book-room", on);
   }, []);
 
+  // "Ask George about this piece" (the gallery, Ed 2026-12-23): open straight into Text George with
+  // the message already written, so they only add their name and number. No chat round trip.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ text?: string; title?: string }>).detail;
+      if (!d?.text) return;
+      pushDataLayerEvent("ask_text_open", { page: pathname, from: "gallery" });
+      setTurns((t) => [
+        ...t.filter((x) => !(x.action && !x.done && x.fromButton)), // one open form at a time
+        { q: d.title ? `Ask George about ${d.title}` : "Text George", a: "Add your name and number, and George will text you back about it.", call: false, team: false, path: pathname, action: "text", fromButton: true, at: Date.now(), message: d.text },
+      ]);
+      setOpen(true);
+    };
+    window.addEventListener("sp:ask-about", on);
+    return () => window.removeEventListener("sp:ask-about", on);
+  }, [pathname]);
+
   /** A booking or text finished: keep how it ended in the conversation. */
   const finish = (i: number, summary: string) => setTurns((t) => t.map((x, j) => (j === i ? { ...x, done: summary } : x)));
   /** Changed their mind: close the form, back to the chat (the buttons and the question box return). */
@@ -565,7 +584,7 @@ export default function AskWidget() {
                         onCancel={() => cancel(i)}
                       />
                     ) : (
-                      <TextFlow path={pathname} onDone={(s) => finish(i, s)} onCancel={() => cancel(i)} prefill={me ? { firstName: me.firstName, phone: me.phone } : undefined} />
+                      <TextFlow path={pathname} onDone={(s) => finish(i, s)} onCancel={() => cancel(i)} prefill={me ? { firstName: me.firstName, phone: me.phone } : undefined} message={t.message} />
                     ))}
                   {t.done && (
                     <div className="mt-2 flex items-start gap-2 rounded-[8px] border border-[#4cc773]/35 bg-[#4cc773]/[0.08] px-3 py-2 text-[12.5px] text-white/85">

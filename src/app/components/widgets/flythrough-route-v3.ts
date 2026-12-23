@@ -110,7 +110,7 @@ const ALL_SCENES: RouteState[] = [
     title: "This is where *ideas are born.*",
     // v3 ends here, on the empty room: the line speaks to what's on screen, the walls and
     // their art (which has hotspots), not to people who aren't in this frame (Ed, 2026-10-29).
-    body: "Every piece on these walls started as an idea. Most of them are for sale.",
+    body: "Every piece on these walls started as an idea. Ask George about any of them.",
   },
   {
     id: "someone",

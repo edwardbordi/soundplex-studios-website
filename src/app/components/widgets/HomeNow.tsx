@@ -68,13 +68,30 @@ export function HeroLive({ items, showSamples }: { items: CalItem[]; showSamples
   );
 }
 
-/* ── This week ── */
+/* ── This week (or, when the week is quiet, what's next) ── */
+const WEEK_MS = 7 * 86_400_000;
+
+/** This week's public nights; if there are none, the next ones coming up (Ed, 2026-12-23). */
+function upcoming(events: VenueEvent[], now: Date): { list: VenueEvent[]; thisWeek: boolean } {
+  const week = events.filter((e) => e.end > now && e.start.getTime() < now.getTime() + WEEK_MS).slice(0, 4);
+  if (week.length) return { list: week, thisWeek: true };
+  return { list: events.filter((e) => e.start > now).slice(0, 4), thisWeek: false };
+}
+
+/** The section's heading follows what's shown: "This week" or "Coming up". */
+export function ThisWeekTitle({ items, showSamples }: { items: CalItem[]; showSamples: boolean }) {
+  const { now, events } = useEvents(items, showSamples);
+  if (!now) return <>This week at SoundPlex.</>;
+  const { list, thisWeek } = upcoming(events, now);
+  return <>{thisWeek || !list.length ? "This week at SoundPlex." : "Coming up at SoundPlex."}</>;
+}
+
 export function ThisWeek({ items, showSamples }: { items: CalItem[]; showSamples: boolean }) {
   const { now, events } = useEvents(items, showSamples);
   if (!now) return <div className="h-[260px] animate-pulse rounded-[8px] bg-white/[0.04]" aria-label="Loading what’s on" />;
-  const week = events.filter((e) => e.end > now && e.start.getTime() < now.getTime() + 7 * 86_400_000).slice(0, 4);
+  const { list: week, thisWeek } = upcoming(events, now);
   if (!week.length) {
-    return <p className="font-[family-name:var(--font-lora)] text-lg italic text-white/55">Nothing on the calendar this week yet. Join the list below and we’ll tell you first.</p>;
+    return <p className="font-[family-name:var(--font-lora)] text-lg italic text-white/55">Nothing on the calendar yet. Join the list below and we’ll tell you first.</p>;
   }
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -86,7 +103,7 @@ export function ThisWeek({ items, showSamples }: { items: CalItem[]; showSamples
               <span className="flex items-start justify-between gap-3">
                 <span className="leading-none">
                   <span className="block font-[family-name:var(--font-poppins)] text-[11px] font-medium uppercase tracking-[0.16em] text-white/50">
-                    {sameDay(e.start, now) ? (e.start.getHours() >= 17 ? "Tonight" : "Today") : e.start.toLocaleDateString("en-US", { weekday: "short" })}
+                    {sameDay(e.start, now) ? (e.start.getHours() >= 17 ? "Tonight" : "Today") : e.start.toLocaleDateString("en-US", thisWeek ? { weekday: "short" } : { weekday: "short", month: "short" })}
                   </span>
                   <span className="mt-1.5 block font-[family-name:var(--font-poppins)] text-[30px] font-semibold tabular-nums text-white">{e.start.getDate()}</span>
                 </span>
