@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import ForwardArrow from "../../../components/ForwardArrow";
 import SocialTags from "../../SocialTags";
+import ServiceInput from "../../ServiceInput";
+import { cleanServices, FULL_COLS, isMissingColumn, linkHref } from "../../../../lib/members/full-profile";
+import { normalizeSocial } from "../../../../lib/social";
 import { Avatar, Toggle } from "../../ProfileForm";
 import { membersBrowser } from "../../../../lib/members/browser";
 import { savePhoto, type PhotoKind } from "../../../../lib/members/photos";
@@ -34,8 +37,11 @@ type Fields = {
   messages_from: "everyone" | "allowed" | "nobody";
   photo_url: string;
   portrait_url: string;
+  /** Full profile (2026-12-22): services (step 3) and website (step 4); the rest is in Settings. */
+  services: string[];
+  website: string;
 };
-const EMPTY: Fields = { first_name: "", last_name: "", role: "", business: "", bio: "", offers: "", looking: "", phone: "", contact_email: "", socials: [], show_me: true, on_wall: false, messages_from: "everyone", photo_url: "", portrait_url: "" };
+const EMPTY: Fields = { first_name: "", last_name: "", role: "", business: "", bio: "", offers: "", looking: "", phone: "", contact_email: "", socials: [], show_me: true, on_wall: false, messages_from: "everyone", photo_url: "", portrait_url: "", services: [], website: "" };
 
 const STEPS = ["Welcome", "Your photos", "About you", "Offer & looking", "Contact", "Privacy", "A quick tour", "All set"] as const;
 const LAST = STEPS.length - 1;
@@ -43,8 +49,8 @@ const LAST = STEPS.length - 1;
 /** What each step saves on Next (photos save on their own as they're chosen). */
 const SAVES: Partial<Record<number, (keyof Fields)[]>> = {
   2: ["first_name", "last_name", "role", "business", "bio"],
-  3: ["offers", "looking"],
-  4: ["phone", "contact_email", "socials"],
+  3: ["offers", "looking", "services"],
+  4: ["phone", "contact_email", "socials", "website"],
   5: ["show_me", "on_wall", "messages_from"],
 };
 
@@ -116,6 +122,8 @@ export default function StartWizard() {
   const [userId, setUserId] = useState("");
   const [f, setF] = useState<Fields>(EMPTY);
   const [loaded, setLoaded] = useState(false);
+  /** The full-profile columns exist (their migration has run). */
+  const [full, setFull] = useState(true);
   const [step, setStep] = useState(0);
   const [tour, setTour] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -134,11 +142,12 @@ export default function StartWizard() {
       const u = data.user;
       if (!u) return window.location.replace("/members/sign-in?next=/members/start");
       setUserId(u.id);
-      const { data: row } = await sb
-        .from("members")
-        .select("first_name, last_name, role, business, bio, offers, looking, phone, contact_email, socials, show_me, on_wall, messages_from, photo_url, portrait_url")
-        .eq("id", u.id)
-        .maybeSingle();
+      const COLS = "first_name, last_name, role, business, bio, offers, looking, phone, contact_email, socials, show_me, on_wall, messages_from, photo_url, portrait_url";
+      let { data: row, error: rowErr } = await sb.from("members").select(`${COLS}, ${FULL_COLS}`).eq("id", u.id).maybeSingle();
+      if (isMissingColumn(rowErr)) {
+        setFull(false);
+        ({ data: row, error: rowErr } = await sb.from("members").select(COLS).eq("id", u.id).maybeSingle());
+      }
       if (row) {
         const r = row as Record<string, unknown>;
         const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -158,6 +167,8 @@ export default function StartWizard() {
           messages_from: r.messages_from === "allowed" || r.messages_from === "nobody" ? r.messages_from : "everyone",
           photo_url: str(r.photo_url),
           portrait_url: str(r.portrait_url),
+          services: cleanServices(r.services),
+          website: str(r.website),
         });
       }
       setLoaded(true);
@@ -181,8 +192,9 @@ export default function StartWizard() {
       if (step === 2 && !f.first_name.trim()) return setErr("Add your first name.");
       if (step === 4 && f.phone.trim() && f.phone.replace(/\D/g, "").length !== 10) return setErr("Enter a 10-digit phone number, or leave it blank.");
       if (step === 4 && f.contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.contact_email.trim())) return setErr("That email doesn’t look right.");
+      if (step === 4 && f.website.trim() && !linkHref(f.website)) return setErr("That website doesn’t look like a web address.");
       const draft = socialDraft.replace(/,+$/, "").trim();
-      const socials = (draft && !f.socials.includes(draft) ? [...f.socials, draft] : f.socials).slice(0, 8).map((s) => s.slice(0, 200));
+      const socials = (draft && !f.socials.includes(draft) ? [...f.socials, draft] : f.socials).slice(0, 8).map((s) => normalizeSocial(s).slice(0, 200));
       const clean: Record<string, unknown> = {
         first_name: f.first_name.trim().slice(0, 60),
         last_name: f.last_name.trim().slice(0, 60),
@@ -197,9 +209,12 @@ export default function StartWizard() {
         show_me: f.show_me,
         on_wall: f.on_wall,
         messages_from: f.messages_from,
+        services: cleanServices(f.services),
+        website: f.website.trim().slice(0, 200) || null,
       };
       setBusy(true);
-      const { error } = await sb.from("members").update(Object.fromEntries(keys.map((k) => [k, clean[k]]))).eq("id", userId);
+      const send = full ? keys : keys.filter((k) => k !== "services" && k !== "website");
+      const { error } = await sb.from("members").update(Object.fromEntries(send.map((k) => [k, clean[k]]))).eq("id", userId);
       setBusy(false);
       if (error) return setErr("Couldn’t save that. Try again in a moment.");
       if (step === 4) {
@@ -351,6 +366,15 @@ export default function StartWizard() {
                 What you’re looking for
                 <textarea rows={3} className={`${input} resize-y`} placeholder="A drummer, a co-host, feedback on a pitch…" value={f.looking} onChange={(e) => set("looking", e.target.value)} />
               </label>
+              {full && (
+                <div className={label}>
+                  <label htmlFor="start-services">Services you offer</label>
+                  <p className="mt-1 text-[13px] normal-case tracking-normal text-(--mx-faint)">Optional. Members can filter by these.</p>
+                  <div className="mt-2">
+                    <ServiceInput id="start-services" value={f.services} onChange={(v) => set("services", v)} />
+                  </div>
+                </div>
+              )}
             </div>
           </Panel>
         )}
@@ -366,9 +390,15 @@ export default function StartWizard() {
                 Email for members
                 <input className={input} type="email" autoComplete="email" placeholder="you@example.com" value={f.contact_email} onChange={(e) => set("contact_email", e.target.value)} />
               </label>
+              {full && (
+                <label className={`${label} sm:col-span-2`}>
+                  Website
+                  <input className={input} inputMode="url" autoComplete="url" placeholder="yourwebsite.com" value={f.website} onChange={(e) => set("website", e.target.value)} />
+                </label>
+              )}
               <div className="sm:col-span-2">
                 <label htmlFor="start-socials" className={`${label} mb-2`}>
-                  Instagram, TikTok, YouTube, your website…
+                  Instagram, TikTok, YouTube…
                 </label>
                 <SocialTags id="start-socials" tags={f.socials} onChange={(v) => set("socials", v)} pending={socialDraft} onPendingChange={setSocialDraft} />
               </div>

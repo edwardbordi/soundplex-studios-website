@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import ForwardArrow from "../components/ForwardArrow";
 import SocialTags from "./SocialTags";
+import ServiceInput from "./ServiceInput";
+import { cleanServices, FULL_COLS, isMissingColumn, linkHref, MAX_ABOUT } from "../../lib/members/full-profile";
+import { embedFor } from "../../lib/members/embed";
+import { normalizeSocial } from "../../lib/social";
 import MemberCard from "./MemberCard";
 import MessageLists from "./MessageLists";
 import { alertPrefsFrom, playChime, readAlertPrefs, serverAlertPrefs, setAlertPrefs, subAlertPrefs, type MessagesFrom } from "../../lib/members/messages";
@@ -49,10 +53,15 @@ type Fields = {
   /** Who can message me in the app: everyone, only people I allow, or no one. */
   messages_from: MessagesFrom;
   socials: string[];
+  /** The full profile (2026-12-22): service tags, a longer about, a website, one featured piece of work. */
+  services: string[];
+  about: string;
+  website: string;
+  featured_url: string;
 };
 type PhotoKind = "avatar" | "portrait";
 
-const EMPTY: Fields = { first_name: "", last_name: "", role: "", business: "", offers: "", looking: "", show_me: true, on_wall: false, photo_url: "", portrait_url: "", bio: "", phone: "", contact_email: "", messages_from: "everyone", socials: [] };
+const EMPTY: Fields = { first_name: "", last_name: "", role: "", business: "", offers: "", looking: "", show_me: true, on_wall: false, photo_url: "", portrait_url: "", bio: "", phone: "", contact_email: "", messages_from: "everyone", socials: [], services: [], about: "", website: "", featured_url: "" };
 /** Output sizes: the avatar is a 512px square; the wall portrait is 4:5 (the wall's frame), 900×1125. */
 const SIZE: Record<PhotoKind, { w: number; h: number }> = { avatar: { w: 512, h: 512 }, portrait: { w: 900, h: 1125 } };
 
@@ -104,6 +113,8 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
   const [loaded, setLoaded] = useState(false);
   // The profile row couldn't be read (e.g. a database update not run yet): never show, or save, a blank form.
   const [loadErr, setLoadErr] = useState(false);
+  /** The full-profile columns exist (their migration has run); until then those fields are hidden. */
+  const [full, setFull] = useState(true);
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
   const [f, setF] = useState<Fields>(EMPTY);
@@ -137,11 +148,12 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
       }
       setEmail(u.email ?? "");
       setUserId(u.id);
-      const { data: row, error: rowErr } = await sb
-        .from("members")
-        .select("first_name, last_name, role, business, bio, offers, looking, show_me, on_wall, photo_url, portrait_url, phone, contact_email, messages_from, socials")
-        .eq("id", u.id)
-        .maybeSingle();
+      const COLS = "first_name, last_name, role, business, bio, offers, looking, show_me, on_wall, photo_url, portrait_url, phone, contact_email, messages_from, socials";
+      let { data: row, error: rowErr } = await sb.from("members").select(`${COLS}, ${FULL_COLS}`).eq("id", u.id).maybeSingle();
+      if (isMissingColumn(rowErr)) {
+        setFull(false);
+        ({ data: row, error: rowErr } = await sb.from("members").select(COLS).eq("id", u.id).maybeSingle());
+      }
       if (rowErr) {
         setLoadErr(true);
         setLoaded(true);
@@ -166,6 +178,10 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
           contact_email: str(r.contact_email),
           messages_from: r.messages_from === "allowed" || r.messages_from === "nobody" ? r.messages_from : "everyone",
           socials: Array.isArray(r.socials) ? (r.socials as unknown[]).filter((s): s is string => typeof s === "string") : [],
+          services: cleanServices(r.services),
+          about: str(r.about),
+          website: str(r.website),
+          featured_url: str(r.featured_url),
         });
       }
       setLoaded(true);
@@ -295,7 +311,7 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
     if (doProfile) {
       // Anything typed in the socials field but never "added" still counts.
       const draft = socialDraft.replace(/,+$/, "").trim();
-      const socials = (draft && !f.socials.includes(draft) ? [...f.socials, draft] : f.socials).slice(0, 8).map((s) => s.slice(0, 200));
+      const socials = (draft && !f.socials.includes(draft) ? [...f.socials, draft] : f.socials).slice(0, 8).map((s) => normalizeSocial(s).slice(0, 200));
       const { error } = await sb
         .from("members")
         .update({
@@ -312,6 +328,14 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
           on_wall: f.on_wall,
           messages_from: f.messages_from,
           socials,
+          ...(full
+            ? {
+                services: cleanServices(f.services),
+                about: f.about.trim().slice(0, MAX_ABOUT) || null,
+                website: f.website.trim().slice(0, 200) || null,
+                featured_url: f.featured_url.trim().slice(0, 300) || null,
+              }
+            : {}),
         })
         .eq("id", userId);
       if (error) {
@@ -588,6 +612,15 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
               Business
               <input className={`${field} mt-2 normal-case tracking-normal`} autoComplete="organization" placeholder="Your company or brand" value={f.business} onChange={(e) => set("business", e.target.value)} />
             </label>
+            {full && (
+              <div className={`${label} sm:col-span-2`}>
+                <label htmlFor="profile-services">Services you offer</label>
+                <p className="mt-1 text-[13px] normal-case tracking-normal text-(--mx-faint)">Members can filter by these, so pick the words they’d search for.</p>
+                <div className="mt-2">
+                  <ServiceInput id="profile-services" value={f.services} onChange={(v) => set("services", v)} />
+                </div>
+              </div>
+            )}
             <label className={`${label} sm:col-span-2`}>
               A line about you
               <textarea rows={2} className={`${field} mt-2 resize-y normal-case tracking-normal`} placeholder="Interviews South Jersey business owners upstairs in Studio A, one long conversation at a time." value={f.bio} onChange={(e) => set("bio", e.target.value)} />
@@ -603,10 +636,48 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
           </div>
         </div>
 
+        {/* The full profile (Ed, 2026-12-22): on their own page, opened from the card. */}
+        {full && (
+          <div className={section}>
+            <p className={sectionTitle}>Your full profile</p>
+            <p className={sectionNote}>The details on your profile page. Members open it from your card with View full profile.</p>
+            <div className="mt-5 grid grid-cols-1 gap-5">
+              <label className={label}>
+                <span className="flex items-baseline justify-between gap-3">
+                  About you and your work
+                  <span className="normal-case tracking-normal text-(--mx-faint)">
+                    {f.about.length}/{MAX_ABOUT}
+                  </span>
+                </span>
+                <textarea rows={6} maxLength={MAX_ABOUT} className={`${field} mt-2 resize-y normal-case tracking-normal`} placeholder="How long you’ve been at it, who you work with, what you’re known for, what you’d love to make next…" value={f.about} onChange={(e) => set("about", e.target.value)} />
+              </label>
+              <label className={label}>
+                Featured work
+                <input className={`${field} mt-2 normal-case tracking-normal`} inputMode="url" placeholder="A YouTube or Vimeo video, a SoundCloud or Spotify track, a reel or portfolio link" value={f.featured_url} onChange={(e) => set("featured_url", e.target.value)} />
+                <span className="mt-1.5 block text-[13px] normal-case tracking-normal text-(--mx-faint)">
+                  {(() => {
+                    const e = embedFor(f.featured_url);
+                    if (!f.featured_url.trim()) return "One piece that shows what you do best. Videos and tracks play right on your profile.";
+                    if (!e) return "That doesn’t look like a link yet.";
+                    return e.kind === "link" ? "Shows as a link on your profile." : e.kind === "video" ? "Plays as a video on your profile." : "Plays as a track on your profile.";
+                  })()}
+                </span>
+              </label>
+            </div>
+          </div>
+        )}
+
         {/* Socials */}
         <div className={section}>
           <p className={sectionTitle}>Where to find you</p>
-          <p className={sectionNote}>Instagram, TikTok, YouTube, your website… so members can follow your work.</p>
+          <p className={sectionNote}>Your website, Instagram, TikTok, YouTube… so members can follow your work.</p>
+          {full && (
+            <label className={`${label} mt-5 block`}>
+              Website
+              <input className={`${field} mt-2 normal-case tracking-normal`} inputMode="url" autoComplete="url" placeholder="yourwebsite.com" value={f.website} onChange={(e) => set("website", e.target.value)} />
+              {f.website.trim() && !linkHref(f.website) && <span className="mt-1.5 block text-[13px] normal-case tracking-normal text-[#e2735e]">That doesn’t look like a web address.</span>}
+            </label>
+          )}
           <div className="mt-5">
             <label htmlFor="profile-socials" className={`${label} mb-2`}>
               Social accounts and links
@@ -759,7 +830,10 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
             phone: f.phone.trim() || null,
             contact_email: f.contact_email.trim() || null,
             socials: f.socials,
+            services: f.services,
+            website: f.website.trim() || null,
           }}
+          profileHref={userId && full ? `/members/directory/${userId}` : undefined}
           canMessage={f.messages_from !== "nobody"}
           note={
             f.show_me ? (

@@ -74,6 +74,40 @@ export async function loadMessages(conv: string, since?: string): Promise<Msg[] 
   return error ? null : ((data ?? []) as Msg[]).reverse();
 }
 
+// ── Reactions (Ed, 2026-12-22): like or love the other person's message instead of replying ──
+export type ReactionKind = "like" | "love";
+export type Reaction = { message_id: string; member_id: string; kind: ReactionKind };
+
+/** Reactions in a conversation; null when they aren't switched on yet (their migration hasn't run) or the read failed. */
+export async function loadReactions(conv: string): Promise<Reaction[] | null> {
+  const sb = membersBrowser();
+  if (!sb) return null;
+  const { data, error } = await sb.from("message_reactions").select("message_id, member_id, kind, messages!inner(conversation_id)").eq("messages.conversation_id", conv);
+  if (error) return null;
+  return ((data ?? []) as { message_id: string; member_id: string; kind: string }[])
+    .filter((r) => r.kind === "like" || r.kind === "love")
+    .map((r) => ({ message_id: r.message_id, member_id: r.member_id, kind: r.kind as ReactionKind }));
+}
+
+/** Set my reaction on a message (null takes it off). */
+export async function reactTo(messageId: string, kind: ReactionKind | null): Promise<boolean> {
+  const sb = membersBrowser();
+  if (!sb) return false;
+  const { error } = await sb.rpc("react_message", { msg: messageId, kind });
+  return !error;
+}
+
+/** Calls back whenever a reaction in one of my conversations changes (RLS-filtered). Returns unsubscribe. */
+export function onReactionChange(cb: () => void): () => void {
+  const sb = membersBrowser();
+  if (!sb) return () => {};
+  const ch = sb
+    .channel(`member-reactions-${Math.random().toString(36).slice(2)}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => cb())
+    .subscribe();
+  return () => void sb.removeChannel(ch);
+}
+
 // ── Privacy (Settings → Privacy): who can message me, my allowed list, my blocked list ──
 export type MessagesFrom = "everyone" | "allowed" | "nobody";
 export type PrefRule = "allow" | "block";

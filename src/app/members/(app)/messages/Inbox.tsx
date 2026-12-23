@@ -3,7 +3,24 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
-import { MSG_MAX, READ_EVENT, loadMessages, markRead, mergeMsgs, myConversations, onNewMessage, sendMessage, setPref, type Convo, type Msg } from "../../../../lib/members/messages";
+import {
+  MSG_MAX,
+  READ_EVENT,
+  loadMessages,
+  loadReactions,
+  markRead,
+  mergeMsgs,
+  myConversations,
+  onNewMessage,
+  onReactionChange,
+  reactTo,
+  sendMessage,
+  setPref,
+  type Convo,
+  type Msg,
+  type Reaction,
+  type ReactionKind,
+} from "../../../../lib/members/messages";
 import { Ico } from "../MemberShell";
 import PresenceAvatar from "../PresenceAvatar";
 import { PANEL, useNow } from "../shared";
@@ -207,6 +224,20 @@ function List({ meId, activeId, showToggle }: { meId: string; activeId: string |
 
 type Shown = Msg & { pending?: boolean };
 
+/** Like and love (Ed, 2026-12-22): small gold icons, drawn here so they match the rest of the app. */
+const REACT_ICON: Record<ReactionKind, string> = {
+  like: "M7 10v11H3V10h4zm2 11h8.3a2 2 0 0 0 2-1.6l1.4-7A2 2 0 0 0 18.7 10H14l.8-4a2 2 0 0 0-3.4-1.8L9 7.5V21z",
+  love: "M12 21s-7.5-4.6-9.6-9.2C.9 8.6 2.9 5 6.4 5c2 0 3.6 1.1 4.6 2.7h2C14 6.1 15.6 5 17.6 5c3.5 0 5.5 3.6 4 6.8C19.5 16.4 12 21 12 21z",
+};
+const REACT_LABEL: Record<ReactionKind, string> = { like: "Like", love: "Love" };
+function ReactGlyph({ kind, className = "h-4 w-4" }: { kind: ReactionKind; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d={REACT_ICON[kind]} />
+    </svg>
+  );
+}
+
 function Thread({ meId, active }: { meId: string; active: NonNullable<Active> }) {
   const { id, other } = active;
   const now = useNow();
@@ -221,6 +252,36 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
   const canSend = other.can_message && !other.gone && !other.blocked;
   const name = fullName(other);
   const [blocking, setBlocking] = useState(false);
+  // Reactions: one per person per message, only on the other person's messages. Off until their
+  // migration has run (loadReactions answers null), so nothing shows that can't be saved.
+  const [reactions, setReactions] = useState<Map<string, Reaction>>(new Map());
+  const [reactOn, setReactOn] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const loadR = useCallback(async () => {
+    const r = await loadReactions(id);
+    if (!r) return;
+    setReactOn(true);
+    setReactions(new Map(r.map((x) => [x.message_id, x])));
+  }, [id]);
+  useEffect(() => {
+    queueMicrotask(() => void loadR());
+    return onReactionChange(() => void loadR());
+  }, [loadR]);
+  const react = async (m: Shown, kind: ReactionKind) => {
+    const cur = reactions.get(m.id);
+    const next = cur?.kind === kind ? null : kind;
+    setPicked(null);
+    setReactions((map) => {
+      const copy = new Map(map);
+      if (next) copy.set(m.id, { message_id: m.id, member_id: meId, kind: next });
+      else copy.delete(m.id);
+      return copy;
+    });
+    if (!(await reactTo(m.id, next))) {
+      setErr("Couldn’t save that just now.");
+      void loadR();
+    }
+  };
   // Block / unblock from the conversation; the page reloads its rules from the database.
   const toggleBlock = async () => {
     if (!other.blocked && !window.confirm(`Block ${name}? They won’t be able to message you, and you won’t be able to message them. You can unblock them any time.`)) return;
@@ -250,6 +311,7 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
     const t = window.setInterval(async () => {
       const r = await loadMessages(id, lastAt.current);
       if (r) add(r);
+      void loadR();
     }, 15_000);
     document.addEventListener("visibilitychange", read);
     return () => {
@@ -257,7 +319,7 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
       window.clearInterval(t);
       document.removeEventListener("visibilitychange", read);
     };
-  }, [id, meId, read]);
+  }, [id, meId, read, loadR]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -343,19 +405,56 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
               const endsRun =
                 !next || next.sender_id !== m.sender_id || new Date(next.created_at).getTime() - new Date(m.created_at).getTime() > 10 * 60_000 || new Date(next.created_at).toDateString() !== new Date(m.created_at).toDateString();
               const who = mine ? active.me : other;
+              const r = reactions.get(m.id);
+              const canReact = reactOn && !mine && !m.pending && !other.gone;
               return (
-                <li key={m.id}>
+                <li key={m.id} className={r ? "pb-3" : undefined}>
                   {newDay && now && <p className="my-4 text-center text-[11.5px] uppercase tracking-[0.16em] text-(--mx-faint)">{dayLabel(m.created_at, now)}</p>}
-                  <div className={`flex items-end gap-2 ${mine ? "flex-row-reverse" : ""} ${gap && !newDay ? "mt-3" : ""}`}>
+                  <div className={`group/msg flex items-end gap-2 ${mine ? "flex-row-reverse" : ""} ${gap && !newDay ? "mt-3" : ""}`}>
                     {endsRun ? <PresenceAvatar id={m.sender_id} photo={who.photo_url} name={who.first_name} size={28} /> : <span className="w-9 shrink-0" aria-hidden="true" />}
                     <div
-                      className={`max-w-[75%] whitespace-pre-wrap break-words rounded-[14px] px-3.5 py-2 text-[15px] leading-snug ${
+                      className={`relative max-w-[75%] whitespace-pre-wrap break-words rounded-[14px] px-3.5 py-2 text-[15px] leading-snug ${
                         mine ? "rounded-br-[4px] bg-(--mx-gold) text-[#141414]" : "rounded-bl-[4px] border border-(--mx-line) bg-(--mx-raised) text-(--mx-text)"
-                      } ${m.pending ? "opacity-60" : ""}`}
+                      } ${m.pending ? "opacity-60" : ""} ${canReact ? "cursor-pointer" : ""}`}
+                      onClick={canReact ? () => setPicked(picked === m.id ? null : m.id) : undefined}
                     >
                       {m.body}
                       {now && <span className={`ml-2 inline-block translate-y-px text-[11px] ${mine ? "text-[#141414]/60" : "text-(--mx-faint)"}`}>{m.pending ? "Sending…" : time(m.created_at)}</span>}
+                      {r && (
+                        // The reaction on the bubble's bottom corner. Yours (on their message) takes it off when tapped.
+                        <button
+                          type="button"
+                          disabled={mine}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!mine) void react(m, r.kind);
+                          }}
+                          title={mine ? `${other.first_name || name} ${r.kind === "love" ? "loved" : "liked"} this` : `You ${r.kind === "love" ? "loved" : "liked"} this. Tap to take it off.`}
+                          aria-label={mine ? `${other.first_name || name} ${r.kind === "love" ? "loved" : "liked"} this` : `Take off your ${r.kind}`}
+                          className={`absolute -bottom-3 grid h-6 w-6 place-items-center rounded-full border border-(--mx-line-strong) bg-(--mx-panel-solid) text-[#d4a030] shadow ${mine ? "left-2" : "right-2"}`}
+                        >
+                          <ReactGlyph kind={r.kind} className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
+                    {canReact && (
+                      // Like / love: on hover (desktop) or after a tap on the message (phones).
+                      <div className={`items-center gap-1 self-center ${picked === m.id ? "flex" : "hidden [@media(hover:hover)]:group-hover/msg:flex"}`}>
+                        {(["like", "love"] as const).map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => void react(m, k)}
+                            title={REACT_LABEL[k]}
+                            aria-label={`${REACT_LABEL[k]} this message`}
+                            aria-pressed={r?.kind === k}
+                            className={`grid h-8 w-8 place-items-center rounded-full border transition-colors ${r?.kind === k ? "border-[#d4a030] bg-[#d4a030]/20 text-[#d4a030]" : "border-(--mx-line-strong) text-(--mx-muted) hover:border-[#d4a030]/60 hover:text-[#d4a030]"}`}
+                          >
+                            <ReactGlyph kind={k} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </li>
               );
