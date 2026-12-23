@@ -27,7 +27,7 @@ export default async function GatedLayout({
     { id: "dashboard", label: "Dashboard", href: "/admin", icon: "home" },
     ...navFromContentTypes(contentTypes),
     // Plex Collective members: invite / pause / remove (src/app/admin/(gated)/collective).
-    // NOT /admin/members: that's the Connection Wall content type's own address (id "members").
+    // (Its address is /admin/collective; /admin/members was the old Connection Wall content type, removed 2026-12-22.)
     {
       id: "members-db",
       label: "Members",

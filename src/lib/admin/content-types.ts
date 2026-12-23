@@ -6,8 +6,9 @@
  * a schema cannot say about itself: where files live, how they are named, which field
  * is the body.
  *
- * SoundPlex has four types: Blog posts, Studio Productions (every production, one-off or running;
- * Recurring productions merged in, Ed 2026-12-22), Rooms, Members (the Connection Wall).
+ * SoundPlex has three types: Blog posts, Studio Productions (every production, one-off or running;
+ * Recurring productions merged in, Ed 2026-12-22), Rooms. The Connection Wall is managed in Members (real members George approves; the
+ * sample-profile Connection Wall type was removed, Ed 2026-12-22).
  */
 
 import { defineContentType } from "@realiizlabs/admin/forms";
@@ -16,7 +17,6 @@ import { postFrontmatterSchema } from "../blog/schema";
 import { eventFrontmatterSchema, EVENT_GROUPS_ON, ROOM_SLUGS } from "../events/schema";
 import { productionStatus } from "../events/status";
 import { roomFrontmatterSchema } from "../rooms/schema";
-import { memberFrontmatterSchema } from "../members/schema";
 
 export const posts = defineContentType({
   id: "posts",
@@ -87,25 +87,9 @@ export const rooms = defineContentType({
   ],
 });
 
-export const members = defineContentType({
-  id: "members",
-  label: "Connection Wall",
-  singular: "Member",
-  icon: "users",
-  schema: memberFrontmatterSchema,
-  folder: "content/members",
-  filename: (fm) => `${String(fm.slug)}.mdx`,
-  body: null,
-  images: ["portrait"],
-  order: ["name", "slug", "role", "story", "offer", "looking", "portrait", "permission", "order"],
-  groups: [
-    { label: "Connections", fields: ["connections"] },
-    { label: "Housekeeping", fields: ["placeholder"] },
-  ],
-});
 
 
-export const contentTypes = { posts, events, rooms, members } as const;
+export const contentTypes = { posts, events, rooms } as const;
 export type ContentTypeId = keyof typeof contentTypes;
 
 /** Where a published item lives on the public site, per type — a type with no page of its own is simply absent. */
@@ -113,7 +97,6 @@ export const PUBLIC_URLS: Record<string, (slug: string) => string | null> = {
   posts: (slug) => `/blog/${slug}`,
   events: (slug) => `/studio-productions/${slug}`,
   rooms: (slug) => `/rooms/${slug}`,
-  members: () => null,
 };
 
 /** The reverse map for the Studio pill on the public site: URL prefix → type. Derived, so a new type needs one edit. */
