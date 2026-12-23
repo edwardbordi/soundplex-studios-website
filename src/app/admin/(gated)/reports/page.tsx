@@ -8,7 +8,13 @@ import { OFFER_END } from "@/lib/black-friday/report";
  * Studio → Reports: one card per custom report. Adding a report = a folder beside this file
  * and an entry in REPORTS. Kept light on purpose: no report's data is loaded here.
  */
-const REPORTS = [
+const REPORTS: { href: string; title: string; description: string; ends?: number }[] = [
+  {
+    href: "/admin/reports/productions",
+    title: "Productions",
+    description:
+      "Who's coming and what tickets brought in, for every production date: RSVPs, tickets sold, sales, refunds and spots left.",
+  },
   {
     href: "/admin/reports/black-friday",
     title: "Black Friday",
@@ -25,12 +31,14 @@ export default async function ReportsPage() {
       <PageHeader title="Reports" subtitle="Live numbers for your campaigns." />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {REPORTS.map((r) => {
-          const until = new Date(r.ends - 1).toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            timeZone: SITE_TIMEZONE,
-          });
-          const running = new Date().getTime() < r.ends;
+          const until = r.ends
+            ? new Date(r.ends - 1).toLocaleDateString("en-US", {
+                month: "long",
+                day: "numeric",
+                timeZone: SITE_TIMEZONE,
+              })
+            : "";
+          const running = r.ends ? new Date().getTime() < r.ends : true;
           return (
             <Link
               key={r.href}
@@ -49,9 +57,13 @@ export default async function ReportsPage() {
                 >
                   {r.title}
                 </span>
-                <StatusPill tone={running ? "up" : "neutral"}>
-                  {running ? `Running until ${until}` : `Ended ${until}`}
-                </StatusPill>
+                {r.ends ? (
+                  <StatusPill tone={running ? "up" : "neutral"}>
+                    {running ? `Running until ${until}` : `Ended ${until}`}
+                  </StatusPill>
+                ) : (
+                  <StatusPill tone="up">Live</StatusPill>
+                )}
               </span>
               <span
                 className="mt-2 text-sm"

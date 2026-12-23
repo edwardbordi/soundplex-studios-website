@@ -105,3 +105,39 @@ export function verifyStripeSignature(body: string, header: string | null, secre
   const expected = crypto.createHmac("sha256", secret).update(`${t}.${body}`).digest("hex");
   return sigs.some((s) => s.length === expected.length && crypto.timingSafeEqual(Buffer.from(s), Buffer.from(expected)));
 }
+
+/** One paid ticket, for the Productions report: which session, how much, how much went back. */
+export type TicketSale = { checkoutId: string; key: string; slug: string; amountCents: number; refundedCents: number; createdMs: number };
+
+/**
+ * Every paid ticket checkout created since `sinceMs`, with what was refunded on it (null when
+ * Stripe isn't set up or didn't answer). Paged 100 at a time, up to 2,000.
+ */
+export async function listTicketSales(sinceMs: number): Promise<TicketSale[] | null> {
+  if (!stripeConfigured()) return null;
+  const out: TicketSale[] = [];
+  let after = "";
+  for (let page = 0; page < 20; page++) {
+    const q = new URLSearchParams({ limit: "100", "created[gte]": String(Math.floor(sinceMs / 1000)), "expand[]": "data.payment_intent.latest_charge" });
+    if (after) q.set("starting_after", after);
+    const r = await call(`/checkout/sessions?${q.toString()}`);
+    if (!r.ok) return page === 0 ? null : out;
+    const data = (r.json.data as Json[] | undefined) ?? [];
+    for (const s of data) {
+      const c = toCheckout(s);
+      if (!c.paid || !c.metadata.key) continue;
+      const charge = ((s.payment_intent as Json | null)?.latest_charge as Json | null) ?? null;
+      out.push({
+        checkoutId: c.id,
+        key: c.metadata.key,
+        slug: c.metadata.slug ?? "",
+        amountCents: c.amountTotal,
+        refundedCents: Number(charge?.amount_refunded ?? 0),
+        createdMs: Number(s.created ?? 0) * 1000,
+      });
+    }
+    if (!r.json.has_more || !data.length) break;
+    after = String(data[data.length - 1].id);
+  }
+  return out;
+}
