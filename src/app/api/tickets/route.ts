@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isAllowedOrigin } from "../../../lib/api-guard";
 import { checkEmail } from "../../../lib/email";
 import { findSession } from "../../../lib/events/sessions";
+import { ticketPriceOf } from "../../../lib/events/schema";
 import { seatsTaken } from "../../../lib/highlevel/rsvp";
 import { currentMember } from "../../../lib/members/server";
 import { SITE_TIMEZONE } from "../../../lib/site-config";
@@ -52,7 +53,8 @@ export async function POST(request: Request) {
   const found = await findSession(b.key);
   if ("error" in found) return Response.json({ ok: false, error: found.error });
   const fm = found.production;
-  if (fm.admission !== "ticket" || fm.ticketPrice === undefined) return Response.json({ ok: false, error: fm.admission === "rsvp" ? "This one is free. Just RSVP." : "No ticket needed for this one." });
+  const price = ticketPriceOf(fm);
+  if (price === undefined) return Response.json({ ok: false, error: fm.admission === "rsvp" ? "This one is free. Just RSVP." : "No ticket needed for this one." });
 
   const m = await currentMember().catch(() => null);
   const member = m && m.status === "active" ? m : null;
@@ -85,7 +87,7 @@ export async function POST(request: Request) {
     name: `${fm.title} ticket`,
     // George's own words first, if he wrote any (Ed, 2026-12-23), then when and where.
     description: [fm.ticketDescription, `${when} at SoundPlex Studios, Pennsauken NJ`].filter(Boolean).join(" · "),
-    amountCents: Math.round(fm.ticketPrice * 100),
+    amountCents: Math.round(price * 100),
     email: person.email,
     successUrl: back("ticket=paid&checkout={CHECKOUT_SESSION_ID}"),
     cancelUrl: back("ticket=cancelled"),

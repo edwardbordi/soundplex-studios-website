@@ -16,7 +16,7 @@ import mdxComponents from "../../blog/mdx-components";
 import { buildPageMetadata, breadcrumbJsonLd } from "../../../lib/seo";
 import { SITE_NAME, SITE_TIMEZONE, SITE_URL } from "../../../lib/site-config";
 import { getAllEvents, getEventBySlug } from "../../../lib/events/events";
-import { kindLabel } from "../../../lib/events/schema";
+import { kindLabel, ticketPriceOf } from "../../../lib/events/schema";
 import { ROOM_NAMES, getProductionDates, isRunning } from "../../../lib/events/public";
 import { dollars } from "../../../lib/events/productions";
 import { describeRepeat } from "../../../lib/events/schedule";
@@ -73,7 +73,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       : next
         ? `Next: ${next.toLocaleDateString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric" })}, ${t(next)}`
         : "New dates coming soon";
-  const priceText = fm.admission === "ticket" && fm.ticketPrice !== undefined ? dollars(fm.ticketPrice) : fm.admission === "rsvp" && !past ? "Free, RSVP below" : fm.price;
+  const paid = ticketPriceOf(fm);
+  const priceText = paid !== undefined ? dollars(paid) : fm.admission === "rsvp" && !past ? "Free, RSVP below" : fm.price;
   const room = fm.venue ?? "wood-room";
   const roomName = ROOM_NAMES[room] ?? room;
   const gcal = new URL("https://calendar.google.com/calendar/render");

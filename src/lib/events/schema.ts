@@ -78,11 +78,11 @@ export const EXTRA_FIELDS = z.object({
   }),
   repeatUntil: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "write the date as YYYY-MM-DD")
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Write the date as YYYY-MM-DD.")
     .optional()
     .meta({ label: "Repeats until", input: "date", help: "Optional. Leave empty to keep it going." }),
   skipDates: z
-    .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "write each date as YYYY-MM-DD"))
+    .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Write each date as YYYY-MM-DD."))
     .default([])
     .meta({ label: "Skip these dates", help: "Optional. Days a repeating production doesn't happen (YYYY-MM-DD)." }),
   /**
@@ -94,9 +94,12 @@ export const EXTRA_FIELDS = z.object({
     label: "How people get in",
     help: "RSVP: free, they sign up on the site. Ticket: they pay on the site by card. None: no sign-up, just come.",
   }),
-  ticketPrice: z.number().min(1).max(1000).optional().meta({
+  // 0 or empty is fine and means "no price": the field shows on RSVP events too (Studio can't hide
+  // it yet), and a $0 left there must never block a save (George, 2026-12-23). The $1 minimum is
+  // checked below, only when people pay. Read it through ticketPriceOf, never directly.
+  ticketPrice: z.number().min(0).max(1000).optional().meta({
     label: "Ticket price ($)",
-    help: "Only for Ticket. Dollars, like 15 or 12.50.",
+    help: "Only for Ticket: dollars, like 15 or 12.50. Leave it empty for RSVP or no sign-up.",
   }),
   ticketDescription: z.string().trim().max(200).optional().meta({
     label: "Ticket description",
@@ -118,20 +121,24 @@ export const eventFrontmatterSchema = base.extend(EXTRA_FIELDS.shape).superRefin
   // Past productions are history (the imported ones have no end times), so only from today on.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   if (d.dates === "studio" && !d.cancelled && (String(d.date) >= today || d.repeat !== "none")) {
-    if (!d.startTime) ctx.addIssue({ code: "custom", path: ["startTime"], message: "add a start time, so the room can be booked" });
-    if (!d.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "add an end time, so the room can be booked" });
+    if (!d.startTime) ctx.addIssue({ code: "custom", path: ["startTime"], message: "Add a start time so the room can be booked." });
+    if (!d.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "Add an end time so the room can be booked." });
   }
-  if (d.admission === "ticket" && d.ticketPrice === undefined && !d.url) {
-    ctx.addIssue({ code: "custom", path: ["ticketPrice"], message: "add the ticket price" });
+  if (d.admission === "ticket" && !(typeof d.ticketPrice === "number" && d.ticketPrice >= 1) && !d.url) {
+    ctx.addIssue({ code: "custom", path: ["ticketPrice"], message: "Add a ticket price of $1 or more." });
   }
   if (d.repeat !== "none" && d.dates === "highlevel") {
-    ctx.addIssue({ code: "custom", path: ["repeat"], message: "repeats are set in HighLevel for this one" });
+    ctx.addIssue({ code: "custom", path: ["repeat"], message: "This one repeats in HighLevel, so set its repeats there." });
   }
 });
 
 type BaseFrontmatter = EventFrontmatter<(typeof EVENT_GROUPS_ON)[number], EventKind>;
 /** What a parsed event looks like: the package's fields for our groups and kinds, plus ours. */
 export type EventItem = BaseFrontmatter & z.infer<typeof EXTRA_FIELDS>;
+
+/** The price people pay, in dollars: only for a ticketed production with a real price, else undefined. */
+export const ticketPriceOf = (fm: { admission?: string; ticketPrice?: number }): number | undefined =>
+  fm.admission === "ticket" && typeof fm.ticketPrice === "number" && fm.ticketPrice >= 1 ? fm.ticketPrice : undefined;
 
 export function kindLabel(e: Pick<EventItem, "kind" | "kindLabel">): string {
   if (e.kind === "other") return e.kindLabel || KIND_LABELS.other;

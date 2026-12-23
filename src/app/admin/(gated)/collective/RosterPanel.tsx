@@ -5,6 +5,7 @@ import { Button, Card, StatusPill } from "@realiizlabs/admin/shell";
 import { importRoster, inviteFromRoster, inviteLinks, refreshMembersPage, removeFromRoster, type RosterRow } from "@/lib/members/admin-actions";
 import { parseMemberCsv, type ParsedMember } from "@/lib/members/csv";
 import { formatPhone } from "@/lib/phone";
+import RowMenu from "./RowMenu";
 
 /**
  * Studio → Members: the imported list (Ed, 2026-12-22). Load everyone from a CSV first (no emails,
@@ -46,7 +47,6 @@ export default function RosterPanel({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const muted = { color: "var(--text-muted)" } as const;
-  const linkBtn = "cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] hover:underline disabled:opacity-50";
   const name = (r: { first_name: string; last_name: string }) => `${r.first_name} ${r.last_name}`.trim();
 
   // ── Import: read the file, show a preview, then add the ticked rows to the list ──
@@ -209,7 +209,7 @@ export default function RosterPanel({
         <div className="mb-6">
           <Card title="Import a member list">
             <p className="text-sm" style={muted}>
-              A CSV with First name, Last name, Email, and optionally Phone and Business name (a HighLevel contacts export works as is). Nobody gets an email yet: they wait in “Not invited yet” until you send the invites.
+              A CSV with First name, Last name, Email, and optionally Phone and Business name (a HighLevel contacts export works as is). Nobody gets an email yet: they wait under “Imported, waiting to join” until they accept an invite.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => void readFile(e.target.files?.[0])} className="text-sm" />
@@ -285,7 +285,7 @@ export default function RosterPanel({
               className="flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left font-[inherit]"
             >
               <span className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
-                Not invited yet ({rows.length})
+                Imported, waiting to join ({rows.length})
               </span>
               <span className="flex items-center gap-2 text-sm" style={muted}>
                 {open ? "Hide" : "Show list"}
@@ -349,24 +349,27 @@ export default function RosterPanel({
                       </td>
                       <td>
                         {name(r)}
-                        {linked.has(r.id) && !errors[r.id] && <div className="text-xs" style={muted}>Link made</div>}
-                        {errors[r.id] && <div className="text-xs text-red-600">{errors[r.id]}</div>}
+                        {linked.has(r.id) && !errors[r.id] && <div className="mt-1"><StatusPill tone="up">Link made</StatusPill></div>}
+                        {errors[r.id] && <div className="mt-1 text-xs" style={{ color: "var(--status-down)" }}>{errors[r.id]}</div>}
                       </td>
                       <td className="rz-muted">{r.business}</td>
                       <td className="rz-muted">{r.email}</td>
                       <td className="rz-muted rz-fit">{r.phone ?? ""}</td>
                       <td className="rz-fit">
-                        <button type="button" disabled={busy} onClick={() => void copyOne(r)} className={linkBtn}>
-                          {copied === r.id ? "Copied" : "Copy link"}
-                        </button>
-                        {" · "}
-                        <button type="button" disabled={busy} onClick={() => void send([r.id])} className={linkBtn}>
-                          Send invite
-                        </button>
-                        {" · "}
-                        <button type="button" disabled={busy} onClick={() => void remove(r)} className={`${linkBtn} text-red-600`}>
-                          Remove
-                        </button>
+                        {/* The one action used for everyone stays in view; the rest sit behind ⋯ (Ed, 2026-12-23). */}
+                        <span className="inline-flex items-center gap-1.5">
+                          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void copyOne(r)}>
+                            {copied === r.id ? "Copied" : "Copy link"}
+                          </Button>
+                          <RowMenu
+                            label={`More for ${name(r)}`}
+                            disabled={busy}
+                            items={[
+                              { label: "Send invite email", onClick: () => void send([r.id]) },
+                              { label: "Remove from the list…", onClick: () => void remove(r), danger: true },
+                            ]}
+                          />
+                        </span>
                       </td>
                     </tr>
                   ))}
