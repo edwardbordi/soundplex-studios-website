@@ -461,14 +461,17 @@ export function TextFlow({
   onDone,
   onCancel,
   prefill,
+  message,
 }: {
   path: string;
   onDone: (summary: string) => void;
   onCancel: () => void;
   /** A signed-in member: their name and number, already filled in. */
   prefill?: { firstName: string; phone: string };
+  /** The message, already written (e.g. "Ask George about this piece" in the gallery). */
+  message?: string;
 }) {
-  const [f, setF] = useState({ firstName: prefill?.firstName ?? "", phone: prefill?.phone ? formatPhone(prefill.phone) : "", message: "" });
+  const [f, setF] = useState({ firstName: prefill?.firstName ?? "", phone: prefill?.phone ? formatPhone(prefill.phone) : "", message: message ?? "" });
   const [sms, setSms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

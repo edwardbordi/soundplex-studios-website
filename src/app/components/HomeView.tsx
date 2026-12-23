@@ -20,7 +20,7 @@ import ShopSpots from "./ShopSpots";
 import ScrollHero from "./ScrollHero";
 // Version C uses the working copy (V3); the original fly-through is FlythroughV2, untouched.
 import FlythroughV3 from "./widgets/FlythroughV3";
-import { HeroLive, ThisWeek } from "./widgets/HomeNow";
+import { HeroLive, ThisWeek, ThisWeekTitle } from "./widgets/HomeNow";
 import { getWallLive } from "../../lib/members/members";
 import { getCalendarItems } from "../../lib/events/public";
 import { getAllPosts } from "../../lib/blog/posts";
@@ -217,13 +217,13 @@ export default async function HomeView({ hero = "fill", night }: { hero?: "fill"
           </div>
         </section>
 
-        {/* ── This week ── */}
+        {/* ── This week, or what's coming up when the week is quiet ── */}
         <section className="border-t border-white/[0.08] px-6 py-24">
           <div className="mx-auto max-w-6xl">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <Reveal>
                 <p className={EYEBROW}>Studio Productions</p>
-                <h2 className={`${H2} mt-4`}>This week at SoundPlex.</h2>
+                <h2 className={`${H2} mt-4`}><ThisWeekTitle items={items} showSamples={SHOW_SAMPLE_EVENTS} /></h2>
               </Reveal>
               <Link href="/studio-productions" className="card-cta group inline-flex items-center gap-2 whitespace-nowrap">See everything<ForwardArrow /></Link>
             </div>

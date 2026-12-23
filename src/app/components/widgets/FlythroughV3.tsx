@@ -240,7 +240,7 @@ export default function FlythroughV3({ night: nightId, basePath = "/" }: { night
       <div aria-hidden ref={scrimRef} className="sw-v2-scrim" />
       {/* Opening veil: warms and darkens the foyer's top-right. Fades with scroll. */}
       <div aria-hidden ref={veilRef} className="sw-v2-veil" />
-      {/* The art for sale on the Ideas scene's walls (fixed over the film, under the nav). */}
+      {/* The art on the Ideas scene's walls (fixed over the film, under the nav). */}
       {spots && (
         <div className="fixed inset-0 z-[35]">
           <ShopSpots key={spots.posY} src={IDEAS_STILL} posY={spots.posY} />

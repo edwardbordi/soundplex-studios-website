@@ -11,22 +11,21 @@ import { buildPageMetadata, breadcrumbJsonLd } from "../../lib/seo";
 import { SITE_NAME } from "../../lib/site-config";
 
 /**
- * /gallery — the art on SoundPlex's walls, for sale (Ed, 2026-10-28). Linked from the footer, not
- * the header. The catalog is lib/gallery/art.ts — PLACEHOLDER pieces for now (see the note there);
- * the page says so in a small line until the real collection is in. Remove that line, and the
- * `noindex`, when it is.
+ * /gallery: the art on SoundPlex's walls (Ed, 2026-10-28). Linked from the footer, not the header.
+ * Nothing is for sale here until there are real details (Ed, 2026-12-23): each piece shows with its
+ * real name where we have it, and "Ask George about this piece". Catalog: lib/gallery/art.ts.
+ * Still `noindex` until the real collection is in.
  */
 export const metadata = buildPageMetadata({
-  title: `The Gallery — art from our walls, for sale — ${SITE_NAME}`,
-  description: "Paintings, drawings and sculpture from the walls of SoundPlex Studios in Pennsauken, NJ. Every piece is one of a kind, and every piece is for sale.",
+  title: `The Gallery: art from our walls | ${SITE_NAME}`,
+  description: "Paintings, drawings and sculpture from the walls of SoundPlex Studios in Pennsauken, NJ. See a piece you like? Ask George about it.",
   path: "/gallery",
-  focusKeyword: "art for sale Pennsauken",
-  // Sample catalog: keep it out of search until the real pieces are in.
+  focusKeyword: "art gallery Pennsauken",
+  // Keep it out of search until the real collection (titles, artists, details) is in.
   noindex: true,
 });
 
 export default function GalleryPage() {
-  const samples = ART.some((a) => a.sample);
   return (
     <>
       <Nav />
@@ -43,23 +42,12 @@ export default function GalleryPage() {
                 <Reveal eager><p className="page-head__eyebrow">The SoundPlex Gallery</p></Reveal>
                 <Reveal eager delay={80}>
                   <h1 className="page-head__title">
-                    Art from our walls. <em>Every piece is for sale.</em>
+                    Art from <em>our walls.</em>
                   </h1>
                 </Reveal>
                 <Reveal eager delay={160}>
-                  <p className="page-head__lede">Paintings, drawings and sculpture by the artists in our community, hung in the WoodRoom, Studio A and the SoundLounge. One of a kind, every one. Buy it here, or see it on the wall first.</p>
+                  <p className="page-head__lede">Paintings, drawings and sculpture by artists in our community, hung in the WoodRoom, Studio A and the SoundLounge. See a piece you love? Ask George and he&apos;ll tell you all about it.</p>
                 </Reveal>
-                {samples && (
-                  <Reveal eager delay={220}>
-                    <p
-                      className="mt-4 text-[12.5px] text-white/40"
-                      data-needs="The real art for sale"
-                      data-needs-detail="For each piece: a good photo, title, artist, medium, size and price. Plus the artists' OK to sell their work here."
-                    >
-                      Preview: the pieces, artists and prices are samples while the real collection is photographed.
-                    </p>
-                  </Reveal>
-                )}
               </>
             }
           />
@@ -79,7 +67,7 @@ export default function GalleryPage() {
                 <h2 className="mt-3 font-[family-name:var(--font-poppins)] text-[clamp(1.5rem,2.6vw,2rem)] font-medium leading-tight text-white">
                   Hang your work <em className="font-[family-name:var(--font-lora)] font-normal italic text-[#d4a030]">at SoundPlex.</em>
                 </h2>
-                <p className="mt-3 max-w-[30rem] text-[15px] leading-relaxed text-white/60">Your pieces on our walls, seen by everyone who comes through for a production, a session or a tour, and sold right here.</p>
+                <p className="mt-3 max-w-[30rem] text-[15px] leading-relaxed text-white/60">Your pieces on our walls, seen by everyone who comes through for a production, a session or a tour.</p>
                 <div className="mt-6">
                   <Link href="/start?path=talk&from=gallery-artist" className="evp__btn group">
                     Talk to George

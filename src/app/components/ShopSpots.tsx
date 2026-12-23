@@ -4,12 +4,12 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HOTSPOTS } from "../../lib/gallery/hotspots";
-import { ART, usd, type ArtPiece } from "../../lib/gallery/art";
+import { ART, pieceName, type ArtPiece } from "../../lib/gallery/art";
 import { PieceSheet } from "../gallery/Gallery";
 
 /**
- * Shoppable photo layer (Ed, 2026-10-28): drop it inside any `relative` box that shows a photo
- * with `object-cover` (centered), pass the photo's src, and every piece of art for sale in that
+ * Art hotspots on room photos (Ed, 2026-10-28; nothing for sale since 2026-12-23): drop it inside any `relative` box that shows a photo
+ * with `object-cover` (centered), pass the photo's src, and every piece of art in that
  * photo becomes clickable. Nothing shows until you hover a piece; then:
  *   - the rest of the photo dims a touch, so the piece is lit (a spotlight)
  *   - a thin gold dashed line traces its exact frame (corners from lib/gallery/hotspots.ts), the
@@ -102,7 +102,6 @@ export default function ShopSpots({ src, delayMs = 0, posY = 0.5 }: { src: strin
         {placed.map((x) => {
           const { p, pts, left, top, width, height } = x;
           const on = hot === x.slug;
-          const sold = p.status === "sold";
           // Card side: the spot's own choice (set per piece in hotspots.ts, wherever the wall is
           // open in that photo), if it fits on screen; else right, left, below, in that order.
           const fits: Record<Side, boolean> = {
@@ -112,7 +111,7 @@ export default function ShopSpots({ src, delayMs = 0, posY = 0.5 }: { src: strin
             above: top > 132,
           };
           const side: Side = x.card && fits[x.card] ? x.card : fits.right ? "right" : fits.left ? "left" : "below";
-          // The card is ~108px tall with its "for sale" line.
+          // The card is ~108px tall with its "Ask George" line.
           const cardTop = Math.min(Math.max(top + height / 2 - 54, 12), size!.h - 120);
           const centerX = Math.min(Math.max(left + width / 2 - CARD_W / 2, 12), size!.w - CARD_W - 12);
           const cardStyle =
@@ -140,7 +139,7 @@ export default function ShopSpots({ src, delayMs = 0, posY = 0.5 }: { src: strin
                 onMouseLeave={() => setHot((h) => (h === x.slug ? null : h))}
                 onFocus={() => setHot(x.slug)}
                 onBlur={() => setHot((h) => (h === x.slug ? null : h))}
-                aria-label={`${p.title} by ${p.artist}, ${sold ? "sold" : usd(p.price)}: view${sold ? "" : " and buy"}`}
+                aria-label={`${pieceName(p)}: view`}
                 className="group pointer-events-auto absolute outline-none"
                 style={{ left, top, width, height }}
               >
@@ -151,7 +150,7 @@ export default function ShopSpots({ src, delayMs = 0, posY = 0.5 }: { src: strin
                   ))}
                 </svg>
               </button>
-              {/* The museum card: the piece in true color, its name, its price. */}
+              {/* The museum card: the piece in true color and its name. No prices (Ed, 2026-12-23). */}
               <div
                 aria-hidden
                 className={`pointer-events-none absolute rounded-[6px] border border-white/10 bg-black/85 shadow-[0_14px_34px_-8px_rgba(0,0,0,0.75)] backdrop-blur transition-all duration-250 ${on ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"}`}
@@ -163,12 +162,12 @@ export default function ShopSpots({ src, delayMs = 0, posY = 0.5 }: { src: strin
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate font-[family-name:var(--font-poppins)] text-[13.5px] font-medium text-white">{p.title}</span>
-                  <span className="block truncate font-[family-name:var(--font-lora)] text-[12.5px] italic text-white/60">{p.artist}</span>
-                  <span className={`mt-1 block font-[family-name:var(--font-poppins)] text-[13px] tabular-nums ${sold ? "text-white/45" : "text-[#e2b34e]"}`}>{sold ? "Sold" : `${usd(p.price)} · View →`}</span>
+                  {p.artist && <span className="block truncate font-[family-name:var(--font-lora)] text-[12.5px] italic text-white/60">{p.artist}</span>}
+                  <span className="mt-1 block font-[family-name:var(--font-poppins)] text-[13px] text-[#e2b34e]">View this piece</span>
                 </span>
                 </span>
                 {/* So a visitor who stumbles on the hotspots knows what they are (Ed, 2026-10-29). */}
-                <span className="block border-t border-white/10 px-3 py-1.5 text-[11.5px] text-white/50">Every piece on our walls is for sale.</span>
+                <span className="block border-t border-white/10 px-3 py-1.5 text-[11.5px] text-white/50">Art from our walls. Ask George about any piece.</span>
               </div>
             </div>
           );
