@@ -80,6 +80,38 @@ async function fetchRsvpCounts(from: Date, to: Date): Promise<Map<string, number
   return out;
 }
 
+/**
+ * Per session key (room@startMs): seats taken, split into free RSVPs and paid tickets (a paid
+ * ticket's description says "Paid ticket", lib/highlevel/rsvp.ts bookRsvp). For the Productions
+ * report. Undefined when HighLevel isn't set up or didn't answer.
+ */
+export type SessionCount = { seats: number; free: number; paid: number };
+export async function getRsvpBreakdown(from: Date, to: Date): Promise<Map<string, SessionCount> | undefined> {
+  const cfg = askHighLevel();
+  const cals = Object.entries(rsvpCalendars());
+  if (!cfg || !cals.length) return undefined;
+  const out = new Map<string, SessionCount>();
+  let failed = false;
+  await Promise.all(
+    cals.flatMap(([room, calendarId]) =>
+      slices(from, to).map(async ([a, b]) => {
+        const j = await getJson(`/calendars/events?locationId=${encodeURIComponent(cfg.locationId)}&calendarId=${encodeURIComponent(calendarId)}&startTime=${a}&endTime=${b}`, cfg.token, RSVP_TAG);
+        if (!j) failed = true;
+        for (const r of (j?.events as Raw[]) ?? []) {
+          const start = parseHlTime(r.startTime);
+          if (!start || !live(r)) continue;
+          const k = rsvpKey(room, start.getTime());
+          const n = seatsOf(r);
+          const paid = /paid ticket/i.test(`${r.description ?? ""} ${r.notes ?? ""}`);
+          const cur = out.get(k) ?? { seats: 0, free: 0, paid: 0 };
+          out.set(k, { seats: cur.seats + n, free: cur.free + (paid ? 0 : n), paid: cur.paid + (paid ? n : 0) });
+        }
+      }),
+    ),
+  );
+  return failed && out.size === 0 ? undefined : out;
+}
+
 /** Fresh (uncached) look at one session on one RSVP calendar: seats taken and who holds them. */
 async function session(calendarId: string, locationId: string, startMs: number) {
   const r = await hl(`/calendars/events?locationId=${encodeURIComponent(locationId)}&calendarId=${encodeURIComponent(calendarId)}&startTime=${startMs - 3_600_000}&endTime=${startMs + 3_600_000}`, { version: "2021-04-15" });
