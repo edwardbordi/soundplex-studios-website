@@ -1,7 +1,7 @@
 import { eventWhen } from "@realiizlabs/admin/events";
 import { SITE_TIMEZONE } from "../site-config";
 import { KIND_LABELS, ROOM_CAPACITY, rsvpKey, type CalItem } from "./constants";
-import { kindLabel, type EventItem } from "./schema";
+import { kindLabel, ticketPriceOf, type EventItem } from "./schema";
 import { occurrences, type Occurrence } from "./schedule";
 
 /**
@@ -59,8 +59,9 @@ export function calItemFor(fm: EventItem, slot: Slot, opts: { going?: Map<string
   const key = rsvpKey(slot.room, slot.start.getTime());
   const now = opts.now ?? Date.now();
   const open = fm.admission !== "none" && !fm.cancelled && !fm.closed && slot.end.getTime() > now;
-  const ticketPrice = fm.ticketPrice !== undefined ? dollars(fm.ticketPrice) : undefined;
-  const pay = fm.admission === "ticket" ? (opts.stripe && fm.ticketPrice !== undefined ? "stripe" : fm.url ? "link" : undefined) : undefined;
+  const paid = ticketPriceOf(fm);
+  const ticketPrice = paid !== undefined ? dollars(paid) : undefined;
+  const pay = fm.admission === "ticket" ? (opts.stripe && paid !== undefined ? "stripe" : fm.url ? "link" : undefined) : undefined;
   const price = fm.admission === "ticket" ? (ticketPrice ?? fm.price) : fm.admission === "rsvp" ? "Free" : fm.price;
   return {
     ...base,

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button, Card, EmptyState, PageHeader, StatusPill, Tabs } from "@realiizlabs/admin/shell";
 import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
 import RosterPanel from "./RosterPanel";
+import RowMenu from "./RowMenu";
 import { profileProgress } from "@/lib/members/profile";
 import { formatPhone } from "@/lib/phone";
 
@@ -16,7 +17,11 @@ type MemberRow = AdminMember;
 type Filter = "all" | "active" | "paused";
 
 const fullName = (m: MemberRow) => [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email;
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+/** "Dec 22", with the year only when it isn't this year: keeps the Invited column narrow. */
+const fmtDate = (iso: string) => {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+};
 
 export default function MembersManager({
   initial,
@@ -107,7 +112,6 @@ export default function MembersManager({
     });
   const requests = members.filter((m) => m.status === "active" && m.on_wall && !m.wall_review);
 
-  const linkBtn = "cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-[inherit] hover:underline disabled:opacity-50";
 
   return (
     <>
@@ -281,62 +285,42 @@ export default function MembersManager({
                         ) : m.pending ? (
                           <StatusPill tone="warn" title="Invited, but hasn’t set up their account yet">Invited</StatusPill>
                         ) : profileProgress(m).percent < 100 ? (
-                          <StatusPill tone="neutral" title={`Missing: ${profileProgress(m).missing.join(", ")}`}>
-                            {`Joined · profile ${profileProgress(m).percent}%`}
-                          </StatusPill>
+                          <ProfileBar percent={profileProgress(m).percent} missing={profileProgress(m).missing} />
                         ) : (
                           <StatusPill tone="up">Profile complete</StatusPill>
                         )}
                       </td>
                       <td className="rz-fit">
-                        {!m.on_wall ? (
-                          <span className="rz-muted">—</span>
-                        ) : m.wall_review === "approved" ? (
-                          <>
-                            <StatusPill tone="up">On the wall</StatusPill>{" "}
-                            <button type="button" disabled={pending} onClick={() => wall(m, "declined")} className={linkBtn} title="Take them off the public wall">
-                              Take off
-                            </button>
-                          </>
-                        ) : m.wall_review === "declined" ? (
-                          <>
-                            <StatusPill tone="neutral">Not now</StatusPill>{" "}
-                            <button type="button" disabled={pending} onClick={() => wall(m, "approved")} className={linkBtn}>
-                              Approve
-                            </button>
-                          </>
-                        ) : (
-                          <StatusPill tone="warn">Asked</StatusPill>
-                        )}
+                        {/* One switch (Ed, 2026-12-23: the pill plus "Take off" was cramped). On = shown on the
+                            public wall. Only someone who asked for it in their profile can be switched on. */}
+                        <label className="rz-switch" title={!m.on_wall ? "They haven't asked to be on the wall in their profile" : m.wall_review === "approved" ? "On the public wall. Switch off to take them off." : "Switch on to show them on the public wall"}>
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            aria-label={`Show ${fullName(m)} on the public wall`}
+                            checked={m.on_wall && m.wall_review === "approved"}
+                            disabled={pending || !m.on_wall}
+                            onChange={(e) => wall(m, e.target.checked ? "approved" : "declined")}
+                          />
+                          <span className="rz-switch__track" aria-hidden="true"><span className="rz-switch__thumb" /></span>
+                          {m.on_wall && !m.wall_review && <StatusPill tone="warn">Asked</StatusPill>}
+                          {!m.on_wall && <span className="rz-muted text-[12px]">Not asked</span>}
+                        </label>
                       </td>
                       <td className="rz-fit">
-                        {m.status === "active" && (
-                          <>
-                            {m.pending ? (
-                              <button type="button" disabled={pending} onClick={() => email(m, "invite")} className={linkBtn} title="Send the invite email again">
-                                Resend invite
-                              </button>
-                            ) : (
-                              <button type="button" disabled={pending} onClick={() => email(m, "reset")} className={linkBtn} title="Email them a link to choose a new password">
-                                Send password reset
-                              </button>
-                            )}
-                            {" · "}
-                          </>
-                        )}
-                        {m.status === "active" ? (
-                          <button type="button" disabled={pending} onClick={() => status(m, "paused")} className={linkBtn}>
-                            Pause
-                          </button>
-                        ) : (
-                          <button type="button" disabled={pending} onClick={() => status(m, "active")} className={linkBtn}>
-                            Reactivate
-                          </button>
-                        )}
-                        {" · "}
-                        <button type="button" disabled={pending} onClick={() => remove(m)} className={`${linkBtn} text-red-600`}>
-                          Remove
-                        </button>
+                        <RowMenu
+                          label={`Actions for ${fullName(m)}`}
+                          disabled={pending}
+                          items={[
+                            ...(m.status === "active"
+                              ? [m.pending
+                                  ? { label: "Resend invite", onClick: () => email(m, "invite") }
+                                  : { label: "Send password reset", onClick: () => email(m, "reset") }]
+                              : []),
+                            m.status === "active" ? { label: "Pause membership", onClick: () => status(m, "paused") } : { label: "Reactivate", onClick: () => status(m, "active") },
+                            { label: "Remove…", onClick: () => remove(m), danger: true },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))
@@ -347,5 +331,18 @@ export default function MembersManager({
         </>
       )}
     </>
+  );
+}
+
+/** "Joined" with a slim bar for how complete their profile is (Ed, 2026-12-23), not one long pill. */
+function ProfileBar({ percent, missing }: { percent: number; missing: string[] }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-[12.5px] text-[var(--text-secondary)]" title={missing.length ? `Missing: ${missing.join(", ")}` : undefined}>
+      Joined
+      <span className="relative inline-block h-[5px] w-16 overflow-hidden rounded-full bg-[var(--surface-3)]" aria-hidden="true">
+        <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--signal)]" style={{ width: `${percent}%` }} />
+      </span>
+      <span className="tabular-nums text-[var(--text-muted)]">{percent}%</span>
+    </span>
   );
 }

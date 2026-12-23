@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isAllowedOrigin } from "../../../lib/api-guard";
 import { checkEmail } from "../../../lib/email";
 import { findSession } from "../../../lib/events/sessions";
+import { ticketPriceOf } from "../../../lib/events/schema";
 import { seatsTaken } from "../../../lib/highlevel/rsvp";
 import { currentMember } from "../../../lib/members/server";
 import { SITE_TIMEZONE } from "../../../lib/site-config";
@@ -9,8 +10,8 @@ import { createTicketCheckout, getCheckout, stripeConfigured } from "../../../li
 
 /**
  * /api/tickets — paid tickets with Stripe Checkout (Ed, 2026-12-22).
- *   POST  { key, firstName, lastName, email, phone, smsConsent, page } → { ok, url }: a Stripe
- *         Checkout page for one ticket. A signed-in member pays as themselves (profile details).
+ *   POST  { key, firstName, lastName, email, phone, smsConsent, page, embedded } → { ok, url } or,
+ *         embedded, { ok, id, clientSecret } for Stripe's form on our own page. One ticket. A signed-in member pays as themselves (profile details).
  *         Nothing is written to HighLevel here: the webhook books them once Stripe says paid.
  *   GET   ?session=cs_… → { paid, key }: for the page they come back to, to say "You're in".
  * The session is re-checked here (real, on, takes tickets, has room). Same-origin, honeypot.
@@ -24,6 +25,10 @@ const Post = z.object({
   phone: z.string().trim().max(30).default(""),
   smsConsent: z.boolean().default(false),
   typoConfirmed: z.boolean().default(false),
+  /** One more ticket for someone else: use the details typed in, even for a signed-in member. */
+  guest: z.boolean().default(false),
+  /** The browser can show Stripe's form on our page (it has the publishable key). */
+  embedded: z.boolean().default(false),
   page: z.string().max(300).regex(/^\//).default("/studio-productions"),
   fax: z.string().max(0).optional(), // honeypot
 });
@@ -48,14 +53,15 @@ export async function POST(request: Request) {
   const found = await findSession(b.key);
   if ("error" in found) return Response.json({ ok: false, error: found.error });
   const fm = found.production;
-  if (fm.admission !== "ticket" || fm.ticketPrice === undefined) return Response.json({ ok: false, error: fm.admission === "rsvp" ? "This one is free. Just RSVP." : "No ticket needed for this one." });
+  const price = ticketPriceOf(fm);
+  if (price === undefined) return Response.json({ ok: false, error: fm.admission === "rsvp" ? "This one is free. Just RSVP." : "No ticket needed for this one." });
 
   const m = await currentMember().catch(() => null);
   const member = m && m.status === "active" ? m : null;
   if (found.membersOnly && !member) return Response.json({ ok: false, error: "This one's for members. Sign in first." }, { status: 401 });
 
   let person;
-  if (member) {
+  if (member && !b.guest) {
     person = { firstName: member.first_name || "Member", lastName: member.last_name ?? "", email: member.email, phone: member.phone ?? "" };
   } else {
     if (!b.firstName) return Response.json({ ok: false, field: "firstName", error: "Add your first name." });
@@ -79,11 +85,13 @@ export async function POST(request: Request) {
   const when = found.start.toLocaleString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
   const checkout = await createTicketCheckout({
     name: `${fm.title} ticket`,
-    description: `${when} at SoundPlex Studios, Pennsauken NJ`,
-    amountCents: Math.round(fm.ticketPrice * 100),
+    // George's own words first, if he wrote any (Ed, 2026-12-23), then when and where.
+    description: [fm.ticketDescription, `${when} at SoundPlex Studios, Pennsauken NJ`].filter(Boolean).join(" · "),
+    amountCents: Math.round(price * 100),
     email: person.email,
     successUrl: back("ticket=paid&checkout={CHECKOUT_SESSION_ID}"),
     cancelUrl: back("ticket=cancelled"),
+    embedded: b.embedded,
     metadata: {
       key: b.key,
       slug: fm.slug,
@@ -91,14 +99,14 @@ export async function POST(request: Request) {
       lastName: person.lastName,
       email: person.email,
       phone: person.phone,
-      member: member ? "1" : "",
-      sms: !member && b.smsConsent ? "1" : "",
+      member: member && !b.guest ? "1" : "",
+      sms: (!member || b.guest) && b.smsConsent ? "1" : "",
       page: b.page,
       ip: ipOf(request),
     },
   });
   if (!checkout) return Response.json({ ok: false, error: "Couldn't open the payment page just now. Try again in a minute." });
-  return Response.json({ ok: true, url: checkout.url });
+  return Response.json(b.embedded ? { ok: true, id: checkout.id, clientSecret: checkout.clientSecret } : { ok: true, url: checkout.url });
 }
 
 export async function GET(request: Request) {
@@ -106,5 +114,5 @@ export async function GET(request: Request) {
   const c = await getCheckout(id);
   if (!c) return Response.json({ paid: false });
   const startMs = Number(c.metadata.key?.split("@")[1] ?? 0);
-  return Response.json({ paid: c.paid, key: c.metadata.key ?? null, email: c.metadata.email ?? null, start: startMs || null });
+  return Response.json({ paid: c.paid, key: c.metadata.key ?? null, slug: c.metadata.slug ?? null, email: c.metadata.email ?? null, start: startMs || null });
 }

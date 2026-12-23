@@ -49,23 +49,105 @@ On the website these show as **Private booking**: the room is taken, with no nam
     keywords: ["new production", "add event", "repeat", "weekly", "monthly", "rsvp", "ticket", "price", "capacity", "room"],
     body: `
 1. In the sidebar, open **Studio Productions** and press **New production**.
-2. Fill in the **Title**, a short **Summary**, and **What kind of event**.
-3. **Visibility**: **Public** for everyone, **Members** for the members area only, **Private** to keep it off the site.
-4. **Dates are set**: choose **Here**.
-5. Set the **Date**, **Start** and **End** time, and the **Venue** (the room). **The whole building** books all three rooms.
-6. **Repeats**: **None** for a one-time event, or **Weekly**, **Every 2 weeks** or **Monthly**. Monthly keeps the same week of the month as the first date, like every 2nd Tuesday. You can add **Repeats until** and **Skip these dates** if you need them.
+2. Fill in the **Name of the production**, a **Short description**, and **What kind of event**. The **Web address** fills in from the name.
+3. **Visibility**: **Public** for everyone, **Members only** for the members area, **Private** to keep it off the site.
+4. **Dates are set**: choose **Here in Studio**. Not sure? Read [Dates set here or in HighLevel](#soundplex-dates).
+5. Set the **Date**, when it **Starts** and **Ends**, and the **Room**. **The whole building** books all three rooms.
+6. **Repeats**: **Doesn't repeat** for a one-time event, or **Weekly**, **Every 2 weeks** or **Monthly**. Monthly keeps the same week of the month as the first date, like every 2nd Tuesday. **Repeats until** and **Skip these dates** appear once it repeats.
 7. Under **How people get in**, choose one:
-   - **RSVP**: free. People sign up on the site and land on the room's RSVP calendar in HighLevel.
-   - **Ticket**: paid by card on the site. Enter the **Ticket price ($)** as a number, like 15.
-   - **None**: no sign-up. The site says "No RSVP needed. Just come."
-8. **Capacity** (optional) stops sign-ups or ticket sales at that many. Empty means the room's own size.
+   - **RSVP (free sign-up)**: people sign up on the site and land on the room's RSVP calendar in HighLevel.
+   - **Ticket (paid on the site)**: enter the **Ticket price** as a number, like 15. A **Ticket description** is optional.
+   - **Just come (no sign-up)**: the site says "No RSVP needed. Just come."
+8. **Capacity** (optional) stops sign-ups or ticket sales at that many.
 9. Add a **Picture** if you have one, then save, check and **Publish**.
+
+The sections below the picture start closed: **More details**, **Outside ticket page**, **Canceled or moved** and **Internal**. Open them only when you need them.
 
 About a minute after it publishes, the room shows as booked on its HighLevel calendar. The booking's description starts "Booked from Studio". Leave that booking alone in HighLevel: change it in Studio and the site updates HighLevel for you.
 
 ## Changing or canceling
 
 Open the production in Studio, change it, and publish. A new date or time moves the HighLevel booking. Ticking **Canceled**, or removing the production, cancels the booking.
+`,
+  },
+  {
+    id: "soundplex-dates",
+    section: "events",
+    title: "SoundPlex: dates set here or in HighLevel",
+    summary: "Every production gets its dates from one place: Studio or HighLevel. When to use each, and how to work with either one.",
+    keywords: ["dates are set", "here in studio", "in highlevel", "highlevel", "calendar", "recurring", "repeat", "booking", "appointment", "other highlevel titles", "series"],
+    body: `
+Every production has one setting that decides where its dates come from: **Dates are set**. It has two choices, and each production uses exactly one of them.
+
+| | **Here in Studio** | **In HighLevel** |
+|---|---|---|
+| Where you set the date, time and room | In the production, in Studio | On the room's calendar in HighLevel |
+| Who books the room | The website, for you, after you publish | You, in HighLevel |
+| Repeats | Set in Studio: weekly, every 2 weeks or monthly | Whatever pattern the HighLevel bookings follow |
+| What the Date in Studio means | The day it happens (or first happens) | Only when the series started |
+| Best for | Anything new | Older series already set up in HighLevel |
+
+## Here in Studio (the usual choice)
+
+Pick this for **every new production**. You set everything in one place and the website does the rest.
+
+**Why you'd choose it**
+
+- You enter the date, time and room once. The site books the room on the HighLevel calendar about a minute after you publish, so it's never typed twice.
+- Repeats are simple: weekly, every 2 weeks or monthly, with an end date and days to skip.
+- Changes follow through. Move the date or time in Studio and the HighLevel booking moves too. Cancel or remove the production and the booking is canceled.
+
+**How to set it up**
+
+1. Set **Dates are set** to **Here in Studio**.
+2. Fill in the **Date**, when it **Starts** and **Ends**, and the **Room**. All four are needed to book the room.
+3. If it repeats, pick how often under **Repeats**. **Repeats until** and **Skip these dates** appear for repeating productions.
+4. Publish.
+
+**Afterward**
+
+- In HighLevel, its booking says "Booked from Studio" at the start of the description. **Leave that booking alone.** If you change or delete it in HighLevel, the site puts it back the next time it checks (after any publish, and once a day), because Studio is in charge of it.
+- To change anything, change it in Studio and publish.
+
+## In HighLevel (for older series)
+
+Pick this only for a production whose dates **already live in HighLevel**, usually a long-running series that was set up there before Studio, with its own pattern of bookings.
+
+**Why you'd choose it**
+
+- The bookings already exist in HighLevel and you don't want to set them up again.
+- The pattern doesn't fit weekly, every 2 weeks or monthly, so it's easier to keep booking each date by hand in HighLevel.
+
+**How it works**
+
+The site looks at the room calendars in HighLevel and finds every booking whose title matches the production's **Name**. Each one shows on the site with this production's description, picture and sign-up details. Studio supplies the details; HighLevel supplies the dates.
+
+**How to set it up**
+
+1. Set **Dates are set** to **In HighLevel**.
+2. Make sure the production's **Name** matches the HighLevel booking title exactly (capital letters don't matter).
+3. If some bookings use a different title, add each one under **More details**, in **Other HighLevel titles**. That field only appears for productions dated in HighLevel.
+4. The **Date** in Studio is only when the series started. It doesn't create or move any booking.
+5. Publish.
+
+**Afterward**
+
+- Add, move or cancel dates **in HighLevel**, on the room's calendar, using the same title.
+- Change the description, picture, price or how people get in **in Studio**.
+- The site never books, moves or cancels anything for these productions. HighLevel is in charge of their dates.
+
+## Switching from HighLevel to Studio
+
+You can move an older series over to **Here in Studio** whenever you like:
+
+1. Open the production and set **Dates are set** to **Here in Studio**.
+2. Fill in the next date, the start and end time, the room and how often it repeats.
+3. Publish. The site books the room in HighLevel from now on.
+4. In HighLevel, **delete the old future bookings** for that series, so the room isn't booked twice.
+
+## How to tell which one a production uses
+
+In the **Studio Productions** list, the status of a HighLevel-dated production starts with **HighLevel**, like "HighLevel · RSVP". Productions dated in Studio show their date or how often they repeat instead.
 `,
   },
   {
