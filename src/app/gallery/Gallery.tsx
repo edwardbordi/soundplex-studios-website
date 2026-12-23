@@ -380,7 +380,7 @@ export function PieceSheet({ piece: p, onClose, onStep, canStep }: { piece: ArtP
           {p.artist && <p className="mt-1 font-[family-name:var(--font-lora)] text-[17px] italic text-white/70">{p.artist}</p>}
 
           <p className="mt-5 border-y border-white/[0.08] py-5 text-[15px] leading-relaxed text-white/70">
-            On the walls at SoundPlex. We&apos;re still gathering the details on each piece, so if this one catches your eye, ask George. He can tell you about it and whether it&apos;s available.
+            On the walls at SoundPlex. If this one catches your eye, ask George. He can tell you about it and whether it&apos;s available.
           </p>
 
           <div className="mt-6 grid gap-3">

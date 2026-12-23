@@ -131,6 +131,10 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
     return e.start.getTime() < now.getTime() + 21 * 86_400_000;
   };
   const filtered = events.filter(matches);
+  // Upcoming normally means the next three weeks. When those are empty (the holidays), show the next
+  // few dates instead of an empty list (Ed, 2026-12-23).
+  const inWindow = filtered.filter((e) => !e.ambient && inQuickWindow(e));
+  const listItems = quick === "upcoming" && !inWindow.length ? filtered.filter((e) => !e.ambient && e.start > now).slice(0, 8) : inWindow;
 
   /* ── Who's here (members) ── */
   const [here, setHere] = useState<Here[]>([]);
@@ -291,7 +295,7 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
       </div>
 
       {/* ── The views ── */}
-      {view === "list" && <ListView onUpcoming={quick !== "upcoming" ? () => setQuick("upcoming") : undefined} items={filtered.filter((e) => !e.ambient && inQuickWindow(e))} now={now} title={title} locked={locked} onOpen={setOpen} rsvp={rsvp} member={member} />}
+      {view === "list" && <ListView onUpcoming={quick !== "upcoming" ? () => setQuick("upcoming") : undefined} items={listItems} now={now} title={title} locked={locked} onOpen={setOpen} rsvp={rsvp} member={member} />}
       {view === "calendar" && (
         <CalendarView
           mode={calMode}
@@ -928,6 +932,42 @@ export function CalendarView({
           </NavBtn>
         </div>
       </div>
+      {(() => {
+        // A quiet stretch (Ed, 2026-12-23: the calendar looked empty over the holidays): when nothing
+        // else is on in the range being shown, say so and offer a jump to the next date.
+        const rangeStart = mode === "month" ? monthFirst : mode === "week" ? week[0] : anchor;
+        const rangeEnd = mode === "month" ? new Date(monthFirst.getFullYear(), monthFirst.getMonth() + 1, 1) : new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + (mode === "week" ? 7 : 1));
+        if (rangeEnd <= now) return null;
+        const from = rangeStart > now ? rangeStart : now;
+        const real = events.filter((e) => !e.ambient);
+        if (real.some((e) => e.end > from && e.start < rangeEnd)) return null;
+        const next = real.find((e) => e.start >= rangeEnd);
+        const word = mode === "month" ? monthFirst.toLocaleDateString("en-US", { month: "long" }) : mode === "week" ? "this week" : "this day";
+        const go = () => {
+          if (!next) return;
+          if (mode === "month") setMonthOffset((next.start.getFullYear() - now.getFullYear()) * 12 + next.start.getMonth() - now.getMonth());
+          else {
+            const t0 = new Date(now);
+            t0.setHours(0, 0, 0, 0);
+            const d0 = new Date(next.start);
+            d0.setHours(0, 0, 0, 0);
+            setDayOffset(Math.round((d0.getTime() - t0.getTime()) / 86_400_000));
+          }
+        };
+        return (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-white/10 bg-white/[0.03] px-4 py-3 text-[14px]">
+            <span className="text-white/70">
+              Nothing {mode === "month" ? "else" : ""} on in {word}.
+              {next ? <> Next up: <span className="text-white">{title(next)}</span>, {next.start.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}.</> : " New dates are on the way."}
+            </span>
+            {next && (
+              <button type="button" onClick={go} className="group inline-flex items-center gap-1.5 font-[family-name:var(--font-poppins)] text-[13.5px] font-medium text-[#d4a030]">
+                Go to {next.start.toLocaleDateString("en-US", { month: "short", day: "numeric" })} <ForwardArrow />
+              </button>
+            )}
+          </div>
+        );
+      })()}
       {mode === "month" ? (
         <MonthView events={events} now={now} offset={monthOffset} picked={picked} setPicked={setPicked} title={title} locked={locked} onOpen={onOpen} />
       ) : (
