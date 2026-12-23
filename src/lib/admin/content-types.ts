@@ -58,7 +58,7 @@ export const events = defineContentType({
     "mood",
   ],
   groups: [
-    { label: "How people get in", fields: ["admission", "ticketPrice", "capacity", "closed"] },
+    { label: "How people get in", fields: ["admission", "ticketPrice", "ticketDescription", "capacity", "closed"] },
     { label: "For the room", fields: ["hostNote", "hostVideoUrl", "host", "recordingUrl", "slidesUrl"] },
     ...eventDefaults.groups.filter((g) => !["Tickets & RSVP", "Appearance details"].includes(g.label)),
     { label: "Booked in HighLevel", fields: ["alsoMatches"] },
