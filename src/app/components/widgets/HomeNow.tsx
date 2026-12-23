@@ -103,7 +103,11 @@ export function ThisWeek({ items, showSamples }: { items: CalItem[]; showSamples
               <span className="flex items-start justify-between gap-3">
                 <span className="leading-none">
                   <span className="block font-[family-name:var(--font-poppins)] text-[11px] font-medium uppercase tracking-[0.16em] text-white/50">
-                    {sameDay(e.start, now) ? (e.start.getHours() >= 17 ? "Tonight" : "Today") : e.start.toLocaleDateString("en-US", thisWeek ? { weekday: "short" } : { weekday: "short", month: "short" })}
+                    {sameDay(e.start, now)
+                      ? e.start.getHours() >= 17 ? "Tonight" : "Today"
+                      : thisWeek
+                        ? e.start.toLocaleDateString("en-US", { weekday: "short" })
+                        : `${e.start.toLocaleDateString("en-US", { weekday: "short" })} · ${e.start.toLocaleDateString("en-US", { month: "short" })}`}
                   </span>
                   <span className="mt-1.5 block font-[family-name:var(--font-poppins)] text-[30px] font-semibold tabular-nums text-white">{e.start.getDate()}</span>
                 </span>
