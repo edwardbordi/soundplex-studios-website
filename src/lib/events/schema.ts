@@ -98,6 +98,11 @@ export const EXTRA_FIELDS = z.object({
     label: "Ticket price ($)",
     help: "Only for Ticket. Dollars, like 15 or 12.50.",
   }),
+  ticketDescription: z.string().trim().max(200).optional().meta({
+    label: "Ticket description",
+    help: "Optional. Shown on the payment page under the ticket's name, before the date and place.",
+    placeholder: "Includes one drink. Doors open at 6:30. 21 and over.",
+  }),
   alsoMatches: z.array(z.string().trim().min(1)).default([]).meta({
     label: "Other HighLevel titles",
     help: "Only for dates set in HighLevel: other appointment titles that mean this production.",

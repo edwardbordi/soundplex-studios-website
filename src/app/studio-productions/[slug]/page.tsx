@@ -22,6 +22,7 @@ import { dollars } from "../../../lib/events/productions";
 import { describeRepeat } from "../../../lib/events/schedule";
 import ProductionDates from "../../components/widgets/ProductionDates";
 import TicketReturn from "../../components/widgets/TicketReturn";
+import ShareLink from "../../components/widgets/ShareLink";
 import { eventJsonLd } from "../event-jsonld";
 
 /**
@@ -148,6 +149,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                     </span>
                   )}
                 </div>
+                {!past && !fm.cancelled && <ShareLink slug={fm.slug} title={fm.title} kind={fm.admission === "ticket" && dates.some((d) => d.rsvp) ? "ticket" : fm.admission === "rsvp" && dates.some((d) => d.rsvp) ? "rsvp" : "other"} />}
                 {fm.hostNote && (
                   <p className="evp__alone"><span>Coming alone?</span> {fm.hostNote}</p>
                 )}

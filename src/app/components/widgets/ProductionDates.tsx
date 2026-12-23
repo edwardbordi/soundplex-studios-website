@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CalItem } from "../../../lib/events/constants";
 import { membersConfigured } from "../../../lib/members/env";
 import { rsvpIdOf, useRsvps } from "../../../lib/members/rsvps";
@@ -20,6 +20,23 @@ export default function ProductionDates({ items }: { items: CalItem[] }) {
   const mine = useRsvps();
   const [open, setOpen] = useState<string | null>(events.length === 1 ? events[0].id : null);
   const [said, setSaid] = useState<string | null>(null);
+  /** The date whose panel opens on the form for one more ticket ("Buy another ticket", Ed 2026-12-23). */
+  const [anotherFor, setAnotherFor] = useState<string | null>(null);
+
+  // Arriving from "You're in" with ?another=<session key>: open that date on the ticket form.
+  useEffect(() => {
+    const url = new URL(location.href);
+    const key = url.searchParams.get("another");
+    if (!key) return;
+    url.searchParams.delete("another");
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+    const e = events.find((x) => x.rsvp?.key === key);
+    if (!e) return;
+    queueMicrotask(() => {
+      setAnotherFor(e.id);
+      setOpen(e.id);
+    });
+  }, [events]);
 
   if (!events.length) return null;
   const day = (d: Date) => d.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
@@ -46,9 +63,9 @@ export default function ProductionDates({ items }: { items: CalItem[] }) {
                 </p>
                 {e.rsvp &&
                   (going && !isOpen ? (
-                    <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#7ee2a0]">
+                    <button type="button" onClick={() => setOpen(e.id)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#7ee2a0] hover:underline hover:underline-offset-4" aria-expanded={false}>
                       <Check /> {e.rsvp.admission === "ticket" ? "You have a ticket" : "You're going"}
-                    </span>
+                    </button>
                   ) : (
                     <button
                       type="button"
@@ -62,7 +79,7 @@ export default function ProductionDates({ items }: { items: CalItem[] }) {
               </div>
               {isOpen && e.rsvp && (
                 <div className="mt-4">
-                  <RsvpPanel e={e} member={isMember} onDone={(m) => setSaid(m)} />
+                  <RsvpPanel key={anotherFor === e.id ? "another" : "panel"} e={e} member={isMember} startOpen another={anotherFor === e.id} onCancel={() => (setOpen(null), setAnotherFor(null))} onDone={(m) => setSaid(m)} />
                 </div>
               )}
             </li>

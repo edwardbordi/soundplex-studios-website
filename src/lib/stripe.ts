@@ -33,13 +33,16 @@ function form(obj: Json, prefix = "", out = new URLSearchParams()): URLSearchPar
   return out;
 }
 
-async function call(path: string, body?: Json): Promise<{ ok: boolean; json: Json }> {
+/** The Stripe API version that takes ui_mode "embedded_page" (Stripe said so, Dec 2026). */
+const EMBEDDED_API_VERSION = "2026-03-25.dahlia";
+
+async function call(path: string, body?: Json, version?: string): Promise<{ ok: boolean; json: Json }> {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
   if (!key) return { ok: false, json: {} };
   try {
     const res = await fetch(`${API}${path}`, {
       method: body ? "POST" : "GET",
-      headers: { Authorization: `Bearer ${key}`, ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
+      headers: { Authorization: `Bearer ${key}`, ...(version ? { "Stripe-Version": version } : {}), ...(body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
       body: body ? form(body).toString() : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
@@ -53,7 +56,15 @@ async function call(path: string, body?: Json): Promise<{ ok: boolean; json: Jso
   }
 }
 
-/** A Checkout page for one ticket. Open for 30 minutes (Stripe's shortest). */
+/**
+ * Checkout for one ticket. Open for 30 minutes (Stripe's shortest).
+ *
+ * Embedded (Ed, 2026-12-23): Stripe's form sits inside our own page (ui_mode "embedded_page"), so
+ * the moment payment finishes our page says "You're in", with no trip to Stripe's site and no
+ * pause on its "complete" screen. `returnUrl` is only used when a card needs a bank's check on
+ * another page (3D Secure); otherwise Stripe stays put and calls onComplete in the browser.
+ * Hosted (no publishable key set): the old full-page Checkout, via successUrl / cancelUrl.
+ */
 export async function createTicketCheckout(t: {
   name: string;
   description: string;
@@ -61,21 +72,32 @@ export async function createTicketCheckout(t: {
   email: string;
   successUrl: string;
   cancelUrl: string;
+  embedded?: boolean;
   metadata: Record<string, string>;
-}): Promise<{ id: string; url: string } | null> {
-  const r = await call("/checkout/sessions", {
-    mode: "payment",
-    line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: t.amountCents, product_data: { name: t.name, description: t.description } } } },
-    customer_email: t.email || undefined,
-    success_url: t.successUrl,
-    cancel_url: t.cancelUrl,
-    expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 30,
-    metadata: t.metadata,
-    payment_intent_data: { description: t.name, metadata: t.metadata },
-  });
+}): Promise<{ id: string; url: string | null; clientSecret: string | null } | null> {
+  const r = await call(
+    "/checkout/sessions",
+    {
+      mode: "payment",
+      line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: t.amountCents, product_data: { name: t.name, description: t.description } } } },
+      customer_email: t.email || undefined,
+      ...(t.embedded
+        ? { ui_mode: "embedded_page", redirect_on_completion: "if_required", return_url: t.successUrl }
+        : { success_url: t.successUrl, cancel_url: t.cancelUrl }),
+      expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 30,
+      metadata: t.metadata,
+      payment_intent_data: { description: t.name, metadata: t.metadata },
+    },
+    // "embedded_page" needs this API version or newer. Pinned on this one call only, so the
+    // account's own version (and every other call and webhook) stays as it is.
+    t.embedded ? EMBEDDED_API_VERSION : undefined,
+  );
   const id = typeof r.json.id === "string" ? r.json.id : null;
   const url = typeof r.json.url === "string" ? r.json.url : null;
-  return r.ok && id && url ? { id, url } : null;
+  const clientSecret = typeof r.json.client_secret === "string" ? r.json.client_secret : null;
+  if (!r.ok || !id) return null;
+  if (t.embedded ? !clientSecret : !url) return null;
+  return { id, url, clientSecret };
 }
 
 export type Checkout = { id: string; paid: boolean; amountTotal: number; metadata: Record<string, string> };

@@ -17,6 +17,7 @@ import ForwardArrow from "../ForwardArrow";
 import FilterMenu from "./FilterMenu";
 import Check from "./Check";
 import RsvpPanel from "./RsvpPanel";
+import ShareLink from "./ShareLink";
 import CalTipLayer, { hideTip, showTip } from "./CalTip";
 
 /**
@@ -623,6 +624,7 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
                     Full details
                   </Link>
                 )}
+                {open.slug && <ShareLink slug={open.slug} title={open.title} kind={open.rsvp ? (open.rsvp.admission === "ticket" ? "ticket" : "rsvp") : "other"} />}
               </>
             )}
             <div className="mt-6 flex flex-wrap gap-2">
