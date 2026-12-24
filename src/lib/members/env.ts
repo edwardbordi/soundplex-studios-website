@@ -34,6 +34,8 @@ export type MemberRow = {
   on_wall: boolean;
   /** George's decision on that request (server only): null = waiting. On the wall = on_wall + 'approved'. */
   wall_review?: "approved" | "declined" | null;
+  /** George's place for them on the public wall (server only): 1 = first, null = not placed yet. */
+  wall_order?: number | null;
   /** When they finished the welcome wizard (/members/start); null = not yet. */
   onboarded_at?: string | null;
   status: "active" | "paused";
