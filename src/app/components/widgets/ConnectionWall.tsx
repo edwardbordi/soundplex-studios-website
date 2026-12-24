@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import ForwardArrow from "../ForwardArrow";
 import BackArrow from "../BackArrow";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -206,6 +207,7 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
   }, [close]);
 
   const zoomed = active !== null;
+  const layout = wallLayout(MEMBERS.length);
   const hasThreads = CONNECTIONS.some((c) => c.permission);
   const activeThreads = active ? connectionsOf(active.id) : [];
   const storyFrom = story ? byId[story.between[0]] : null;
@@ -229,9 +231,11 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
       <div
         ref={stageRef}
         className={`wall__stage${zoomed ? " is-zoomed" : ""}${story ? " has-story" : ""}`}
-        // The stage grows a row at a time as members join (Ed, 2026-12-22: a third row was cut off).
-        // Six to a row on a computer, three on a phone; at least one row, so a short wall is short.
-        style={{ "--wall-rows": Math.max(1, Math.ceil(MEMBERS.length / 6)), "--wall-rows-phone": Math.max(1, Math.ceil(MEMBERS.length / 3)) } as CSSProperties}
+        // Balanced rows (Ed, 2026-12-24): the wall ends with a "This could be you" card, and the
+        // column count is chosen so members + that card fill whole rows where possible (7 + 1 →
+        // two rows of 4). Tiles stay the same size whatever the count; the grid is centered. When
+        // no count divides evenly, the card stretches over the last row's empty places.
+        style={{ "--wall-cols": layout.cols, "--wall-rows": layout.rows, "--wall-rows-phone": layout.rowsPhone } as CSSProperties}
       >
         {/* The wall — a plane the camera moves over. Tiles keep their layout positions;
             only the plane's transform changes, so the move reads as one camera glide. */}
@@ -267,13 +271,14 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
             </svg>
           ))}
 
-          {MEMBERS.map((m) => {
+          {MEMBERS.map((m, i) => {
             const isActive = active?.id === m.id;
             const linked = active ? connectionsOf(active.id).some((c) => c.between.includes(m.id)) : false;
             return (
               <button
                 key={m.id}
                 type="button"
+                style={rowStart(layout, i)}
                 ref={(el) => {
                   tileRefs.current[m.id] = el;
                 }}
@@ -297,6 +302,21 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
               </button>
             );
           })}
+
+          {/* The wall's last place: an invitation, not an ad (Ed, 2026-12-24). */}
+          <Link href="/start?path=collective&from=wall" className="wall__tile wall__cta" style={rowStart(layout, MEMBERS.length)}>
+            <span className="wall__frame">
+              {/* A stand-in face (one of the old AI-made sample portraits), blurred: someone, not
+                  anyone. Always one place, like a member; a short last row is centered instead of
+                  stretching this card (Ed, 2026-12-24). */}
+              <Image src={CTA_FIGURE} alt="" fill sizes="(max-width: 860px) 33vw, 16vw" className="wall__cta-photo" aria-hidden />
+              <span className="wall__cta-text">
+                <span className="wall__cta-title">This could be you.</span>
+                <span className="wall__cta-sub">Join the Plex Collective</span>
+              </span>
+            </span>
+            <span className="wall__name wall__cta-name">Become a member</span>
+          </Link>
         </div>
 
         {/* The story — not part of the plane, so it doesn't scale. Fades in once the
@@ -365,4 +385,37 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
       </div>
     </section>
   );
+}
+
+/** One of the old AI-made sample portraits: a full-length standing figure, so the blur reads as a
+ *  person standing on the wall, not a face (Ed, 2026-12-24). */
+const CTA_FIGURE = "/wall/carlos-1.jpg";
+
+/**
+ * Columns for the wall on a computer. Tries 6, 5 and 4 columns and takes the widest that fills
+ * whole rows with the "This could be you" card counted; if none does, six columns and the short
+ * last row is centered. A phone always has three, its short last row centered too.
+ * lastStart / lastStartPhone: index of the first place on the last row, and the half-column it
+ * starts on (the grid runs on half columns so an odd gap can be split evenly).
+ */
+function wallLayout(members: number) {
+  const places = members + 1;
+  const cols = [6, 5, 4].find((c) => places % c === 0 && places >= c) ?? (places < 6 ? places : 6);
+  const last = places % cols || cols;
+  const lastPhone = places % 3 || 3;
+  return {
+    cols,
+    rows: Math.ceil(places / cols),
+    rowsPhone: Math.ceil(places / 3),
+    lastStart: { index: places - last, col: cols - last + 1 },
+    lastStartPhone: { index: places - lastPhone, col: 3 - lastPhone + 1 },
+  };
+}
+
+/** The style that centers the wall's short last row: set only on that row's first place. */
+function rowStart(layout: ReturnType<typeof wallLayout>, index: number): CSSProperties | undefined {
+  const v: Record<string, number> = {};
+  if (index === layout.lastStart.index && layout.lastStart.col > 1) v["--wall-start"] = layout.lastStart.col;
+  if (index === layout.lastStartPhone.index && layout.lastStartPhone.col > 1) v["--wall-start-phone"] = layout.lastStartPhone.col;
+  return Object.keys(v).length ? (v as CSSProperties) : undefined;
 }
