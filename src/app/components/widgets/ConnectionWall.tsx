@@ -172,7 +172,18 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
   // a beat, then along the thread to the second with the story.
   const showOne = useCallback(() => {
     const pool = CONNECTIONS.filter((c) => c.permission);
-    if (pool.length === 0) return;
+    // No shared connections yet (real members, Ed 2026-12-23): show someone instead, a different
+    // person each time, so the button always does something.
+    if (pool.length === 0) {
+      const others = MEMBERS.filter((m) => m.id !== active?.id);
+      const m = others[Math.floor(Math.random() * others.length)];
+      if (!m) return;
+      if (autoTimer.current) window.clearTimeout(autoTimer.current);
+      setStory(null);
+      setActive(m);
+      flyTo(m.id);
+      return;
+    }
     const c = pool[Math.floor(Math.random() * pool.length)];
     const a = byId[c.between[0]];
     setStory(null);
@@ -184,7 +195,7 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
       setActive(byId[c.between[1]]);
       flyTo(c.between[1]);
     }, ZOOM_MS + 1400);
-  }, [byId, flyTo, CONNECTIONS]);
+  }, [byId, flyTo, CONNECTIONS, MEMBERS, active]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -195,6 +206,7 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
   }, [close]);
 
   const zoomed = active !== null;
+  const hasThreads = CONNECTIONS.some((c) => c.permission);
   const activeThreads = active ? connectionsOf(active.id) : [];
   const storyFrom = story ? byId[story.between[0]] : null;
   const storyTo = story ? byId[story.between[1]] : null;
@@ -207,9 +219,9 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
           Everyone on this wall <em>met here.</em>
         </h2>
         <div className="wall__lede">
-          <p>Tap a face. Follow a thread.</p>
+          <p>{hasThreads ? "Tap a face. Follow a thread." : "Tap a face to meet them."}</p>
           <button type="button" className="wall__show" onClick={showOne}>
-            Show me one
+            {hasThreads ? "Show me one" : "Show me someone"}
           </button>
         </div>
       </div>
