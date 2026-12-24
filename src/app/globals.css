@@ -1248,7 +1248,8 @@ p, li,
   transform-origin: 0 0;
   transition: transform 950ms cubic-bezier(0.22, 0.61, 0.21, 1);
   display: grid;
-  grid-template-columns: repeat(var(--wall-cols, 6), var(--wall-colw));
+  /* Half columns, each place spans two: lets a short last row sit centered (Ed, 2026-12-24). */
+  grid-template-columns: repeat(calc(var(--wall-cols, 6) * 2), calc((var(--wall-colw) - 18px) / 2));
   justify-content: center;
   align-content: start;
   grid-auto-rows: auto;
@@ -1258,7 +1259,7 @@ p, li,
 }
 @media (max-width: 860px) {
   .wall__stage { --wall-colw: calc((100vw - 56px) / 3); }
-  .wall__plane { grid-template-columns: repeat(3, var(--wall-colw)); gap: 12px; padding: 18px 16px; }
+  .wall__plane { grid-template-columns: repeat(6, calc((var(--wall-colw) - 12px) / 2)); gap: 12px; padding: 18px 16px; }
   /* Three columns, four rows: padding 36 + four rows of (column × 5/4 + 38) + three 12 gaps,
      column = (100vw − 32 − 24) / 3. */
   .wall__stage { height: calc(36px + var(--wall-rows-phone, 4) * (var(--wall-colw) * 1.25 + 38px) + (var(--wall-rows-phone, 4) - 1) * 12px); }
@@ -1315,6 +1316,7 @@ p, li,
 
 /* Tiles: a framed portrait and a first name. */
 .wall__tile {
+  grid-column: var(--wall-start, auto) / span 2;
   position: relative;
   z-index: 1;
   display: flex;
@@ -1354,32 +1356,32 @@ p, li,
   color: var(--color-ink-2);
 }
 .wall__tile:hover .wall__frame { box-shadow: 0 0 0 1px rgba(212, 160, 48, 0.8), 0 14px 30px rgba(0, 0, 0, 0.55); }
-/* "This could be you." The last place on the wall: a blurred stand-in face, the same height as the
-   portraits; it stretches over any empty places left in the last row. */
-.wall__cta { grid-column: span var(--wall-cta-span, 1); text-decoration: none; }
+/* "This could be you." The last place on the wall: a blurred stand-in face, one place wide like
+   every member (never stretched; a short last row is centered instead). */
+.wall__cta { text-decoration: none; }
 .wall__cta .wall__frame {
-  aspect-ratio: auto;
-  height: calc(var(--wall-colw) * 1.25);
-  background: #120e0a;
-  box-shadow: 0 0 0 1px rgba(212, 160, 48, 0.35), 0 14px 30px rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: flex-end;
   justify-content: center;
   padding: 14px 12px 18px;
   text-align: center;
+  background: #120e0a;
+  box-shadow: 0 0 0 1px rgba(212, 160, 48, 0.2), 0 14px 30px rgba(0, 0, 0, 0.5);
 }
-/* The stand-in face: grayscale like the real portraits, blurred so it's nobody in particular,
-   darkened at the bottom so the words read. Scaled up a touch so the blur never shows an edge. */
-.wall__cta-photo { object-fit: cover; filter: grayscale(1) blur(9px) brightness(0.62); transform: scale(1.18); transition: filter 0.5s; }
 .wall__cta .wall__frame::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 8, 6, 0.85), rgba(10, 8, 6, 0.1) 60%); pointer-events: none; }
-.wall__cta:hover .wall__cta-photo { filter: grayscale(1) blur(7px) brightness(0.72); }
+/* Grayscale like the real portraits, blurred so it's nobody in particular; scaled a touch so the
+   blur never shows an edge. */
+.wall__cta-photo { object-fit: cover; filter: grayscale(1) blur(9px) brightness(0.55); transform: scale(1.18); transition: filter 0.5s; }
+.wall__cta:hover .wall__cta-photo { filter: grayscale(1) blur(7px) brightness(0.68); }
 .wall__cta-text { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 4px; }
-.wall__cta-title { font-family: var(--font-lora), Georgia, serif; font-style: italic; font-size: clamp(1rem, 1.5vw, 1.35rem); color: #f3e9d2; }
-.wall__cta-sub { font-family: var(--font-poppins), system-ui, sans-serif; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-signal, #d4a030); }
-.wall__cta-name { color: var(--color-signal, #d4a030); }
+.wall__cta-title { font-family: var(--font-lora), Georgia, serif; font-style: italic; font-size: clamp(0.95rem, 1.3vw, 1.25rem); color: rgba(243, 233, 210, 0.85); }
+.wall__cta-sub { font-family: var(--font-poppins), system-ui, sans-serif; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(212, 160, 48, 0.8); }
+.wall__cta-name { color: rgba(212, 160, 48, 0.75); }
 /* Zoomed in on someone, the invitation steps back with the rest of the wall. */
 .wall__stage.is-zoomed .wall__cta { opacity: 0.15; pointer-events: none; transition: opacity 0.6s; }
-@media (max-width: 860px) { .wall__cta { grid-column: span var(--wall-cta-span-phone, 1); } }
+@media (max-width: 860px) {
+  .wall__tile { grid-column: var(--wall-start-phone, auto) / span 2; }
+}
 /* Zoomed: everything but the chosen face falls away — you walked up to one picture.
    Their connections stay a shade brighter so you can sense them; nothing else competes. */
 /* Dim with brightness, not opacity: a tile at 9% opacity is glass, and the thread lines
