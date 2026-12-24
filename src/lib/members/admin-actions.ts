@@ -259,6 +259,26 @@ export async function reviewWall(id: string, decision: "approved" | "declined" |
   };
 }
 
+/**
+ * George's order for the public Connection Wall (Ed, 2026-12-24): the member ids, first place
+ * first, as he dragged them in Studio → Members → Wall order.
+ */
+export async function setWallOrder(ids: string[]): Promise<MembersResult> {
+  await studio.requireAdmin();
+  if (!membersAdminConfigured()) return { ok: false, error: "The members database isn’t connected yet." };
+  if (!Array.isArray(ids) || ids.length > 500 || ids.some((id) => typeof id !== "string")) return { ok: false, error: "That order didn’t look right. Reload and try again." };
+  const admin = membersAdmin();
+  const results = await Promise.all(ids.map((id, i) => admin.from("members").update({ wall_order: i + 1 }).eq("id", id)));
+  const failed = results.find((r) => r.error);
+  if (failed?.error) return { ok: false, error: /wall_order/.test(failed.error.message) ? "Run the wall order migration first (20261224000001)." : failed.error.message };
+  const { forgetWallCache } = await import("./members");
+  forgetWallCache();
+  revalidatePath("/admin/collective");
+  revalidatePath("/");
+  revalidatePath("/membership");
+  return { ok: true, message: "Wall order saved. The public wall shows it now." };
+}
+
 export async function removeMember(id: string): Promise<MembersResult> {
   await studio.requireAdmin();
   if (!membersAdminConfigured()) return { ok: false, error: "The members database isn’t connected yet." };

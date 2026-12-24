@@ -54,17 +54,29 @@ export function getAllMembers(): MemberItem[] {
  */
 let liveCache: { at: number; members: WallMember[] } | null = null;
 
+/** Drop the cached wall so a change George just saved shows on the next visit. */
+export function forgetWallCache() {
+  liveCache = null;
+}
+
 async function approvedMembers(): Promise<WallMember[]> {
   if (liveCache && Date.now() - liveCache.at < 60_000) return liveCache.members;
   const { membersAdmin, membersAdminConfigured } = await import("./server");
   if (!membersAdminConfigured()) return [];
-  const { data, error } = await membersAdmin()
-    .from("members")
-    .select("id, first_name, last_name, role, bio, offers, looking, portrait_url, photo_url, created_at")
-    .eq("status", "active")
-    .eq("on_wall", true)
-    .eq("wall_review", "approved")
-    .order("created_at", { ascending: true });
+  // George's order first (Studio → Members → Wall order), then anyone not placed yet, oldest first.
+  // Before the wall-order migration runs, falls back to oldest first.
+  const query = (ordered: boolean) => {
+    let q = membersAdmin()
+      .from("members")
+      .select("id, first_name, last_name, role, bio, offers, looking, portrait_url, photo_url, created_at")
+      .eq("status", "active")
+      .eq("on_wall", true)
+      .eq("wall_review", "approved");
+    if (ordered) q = q.order("wall_order", { ascending: true, nullsFirst: false });
+    return q.order("created_at", { ascending: true });
+  };
+  let { data, error } = await query(true);
+  if (error && /wall_order/.test(error.message)) ({ data, error } = await query(false));
   if (error) return liveCache?.members ?? [];
   const members: WallMember[] = (data ?? []).map((m) => ({
     id: `m-${m.id}`,

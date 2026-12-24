@@ -5,6 +5,7 @@ import { Button, Card, EmptyState, PageHeader, StatusPill, Tabs } from "@realiiz
 import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
 import RosterPanel from "./RosterPanel";
 import RowMenu from "./RowMenu";
+import WallOrder from "./WallOrder";
 import { profileProgress } from "@/lib/members/profile";
 import { formatPhone } from "@/lib/phone";
 
@@ -237,6 +238,12 @@ export default function MembersManager({
           </Card>
         </div>
       )}
+
+      {/* The wall in miniature: George drags members into the order visitors see (Ed, 2026-12-24). */}
+      <WallOrder
+        members={members}
+        onSaved={(ids) => setMembers((list) => list.map((x) => (ids.includes(x.id) ? { ...x, wall_order: ids.indexOf(x.id) + 1 } : x)))}
+      />
 
       {members.length === 0 ? (
         <EmptyState title="No members yet">Invite the first one above.</EmptyState>
