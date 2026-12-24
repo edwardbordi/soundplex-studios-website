@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import ForwardArrow from "../ForwardArrow";
 import BackArrow from "../BackArrow";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -206,6 +207,7 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
   }, [close]);
 
   const zoomed = active !== null;
+  const layout = wallLayout(MEMBERS.length);
   const hasThreads = CONNECTIONS.some((c) => c.permission);
   const activeThreads = active ? connectionsOf(active.id) : [];
   const storyFrom = story ? byId[story.between[0]] : null;
@@ -229,9 +231,11 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
       <div
         ref={stageRef}
         className={`wall__stage${zoomed ? " is-zoomed" : ""}${story ? " has-story" : ""}`}
-        // The stage grows a row at a time as members join (Ed, 2026-12-22: a third row was cut off).
-        // Six to a row on a computer, three on a phone; at least one row, so a short wall is short.
-        style={{ "--wall-rows": Math.max(1, Math.ceil(MEMBERS.length / 6)), "--wall-rows-phone": Math.max(1, Math.ceil(MEMBERS.length / 3)) } as CSSProperties}
+        // Balanced rows (Ed, 2026-12-24): the wall ends with a "This could be you" card, and the
+        // column count is chosen so members + that card fill whole rows where possible (7 + 1 →
+        // two rows of 4). Tiles stay the same size whatever the count; the grid is centered. When
+        // no count divides evenly, the card stretches over the last row's empty places.
+        style={{ "--wall-cols": layout.cols, "--wall-rows": layout.rows, "--wall-cta-span": layout.span, "--wall-rows-phone": layout.rowsPhone, "--wall-cta-span-phone": layout.spanPhone } as CSSProperties}
       >
         {/* The wall — a plane the camera moves over. Tiles keep their layout positions;
             only the plane's transform changes, so the move reads as one camera glide. */}
@@ -297,6 +301,19 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
               </button>
             );
           })}
+
+          {/* The wall's last place: an invitation, not an ad (Ed, 2026-12-24). */}
+          <Link href="/start?path=collective&from=wall" className="wall__tile wall__cta">
+            <span className="wall__frame">
+              {/* A stand-in face (one of the old AI-made sample portraits), blurred: someone, not anyone. */}
+              <Image src={CTA_FACES[MEMBERS.length % CTA_FACES.length]} alt="" fill sizes="(max-width: 860px) 33vw, 16vw" className="wall__cta-photo" aria-hidden />
+              <span className="wall__cta-text">
+                <span className="wall__cta-title">This could be you.</span>
+                <span className="wall__cta-sub">Join the Plex Collective</span>
+              </span>
+            </span>
+            <span className="wall__name wall__cta-name">Become a member</span>
+          </Link>
         </div>
 
         {/* The story — not part of the plane, so it doesn't scale. Fades in once the
@@ -365,4 +382,20 @@ export default function ConnectionWall({ members: MEMBERS, connections: CONNECTI
       </div>
     </section>
   );
+}
+
+/** Sample portraits from the old placeholder wall (public/wall), used only blurred behind the invitation. */
+const CTA_FACES = ["/wall/lena-1.jpg", "/wall/marcus-1.jpg", "/wall/nia-1.jpg", "/wall/andre-1.jpg", "/wall/sofia-1.jpg", "/wall/ray-1.jpg"];
+
+/**
+ * Columns for the wall on a computer, and how far the "This could be you" card stretches. Tries
+ * 6, 5 and 4 columns and takes the widest that fills whole rows with the card counted; if none
+ * does, six columns and the card fills the rest of the last row. A phone always has three.
+ */
+function wallLayout(members: number) {
+  const places = members + 1;
+  const cols = [6, 5, 4].find((c) => places % c === 0 && places >= c) ?? (places < 6 ? places : 6);
+  const span = cols - (members % cols);
+  const spanPhone = 3 - (members % 3);
+  return { cols, span, rows: Math.ceil(places / cols), spanPhone, rowsPhone: Math.ceil(places / 3) };
 }
