@@ -300,9 +300,33 @@ const MEMBER_LINKS = [
   { href: "/start?path=collective&from=nav", name: "Book a tour", sub: "Membership starts with a visit. The tour is on us." },
 ];
 
+/** Real members' faces for the Membership menu, fetched once per page load (Ed, 2026-12-24). */
+type Face = { name: string; portrait: string };
+let facesPromise: Promise<Face[] | null> | null = null;
+const loadFaces = () =>
+  (facesPromise ??= fetch("/api/wall-faces")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { faces?: Face[] } | null) => (d?.faces?.length ? d.faces : null))
+    .catch(() => null));
+
+function useWallFaces(): Face[] | "loading" {
+  const [faces, setFaces] = useState<Face[] | "loading">("loading");
+  useEffect(() => {
+    let live = true;
+    loadFaces().then((f) => {
+      // No real members with pictures yet (or the list couldn't load): the sample faces stay.
+      if (live) setFaces(f ?? MEMBERS.slice(0, 6).map((m) => ({ name: m.name, portrait: m.photo })));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return faces;
+}
+
 export function MembershipMega() {
   const s = useVenueSession();
-  const faces = MEMBERS.slice(0, 6);
+  const faces = useWallFaces();
   const logIn = () => {
     // Real members: straight to sign-in (then the members area). Preview: the demo login on Studio Productions.
     if (membersConfigured() || document.getElementById("members")) setSession({ loginOpen: true });
@@ -335,9 +359,22 @@ export function MembershipMega() {
               <div className="relative">
                 <p className={`${EYEBROW} text-[#d4a030]`}>{s.member ? `Welcome back${s.name ? `, ${s.name}` : ""}` : "The Plex Collective"}</p>
                 <div className={`mt-3 flex -space-x-2.5 ${s.member ? "" : "blur-[3px]"}`} aria-hidden>
-                  {faces.map((m) => (
-                    <Image key={m.name} src={m.photo} alt="" width={80} height={80} className="h-10 w-10 rounded-full object-cover ring-2 ring-black" />
-                  ))}
+                  {/* Signed in, you come first, ringed in gold (Ed, 2026-12-24). */}
+                  {s.member && (
+                    s.photo ? (
+                      <Image src={s.photo} alt="" width={80} height={80} unoptimized={s.photo.startsWith("http")} className="relative z-10 h-10 w-10 rounded-full object-cover object-top grayscale ring-2 ring-[#d4a030]" />
+                    ) : (
+                      <span className="relative z-10 grid h-10 w-10 place-items-center rounded-full bg-[#1c1c1c] text-[14px] font-semibold text-white ring-2 ring-[#d4a030]">{(s.name || "?").charAt(0).toUpperCase()}</span>
+                    )
+                  )}
+                  {faces === "loading"
+                    ? Array.from({ length: s.member ? 5 : 6 }, (_, i) => <span key={i} className="h-10 w-10 rounded-full bg-[#1c1c1c] ring-2 ring-black" />)
+                    : faces
+                        .filter((m) => !s.member || (m.portrait !== s.photo && m.name.toLowerCase() !== (s.name || "").toLowerCase()))
+                        .slice(0, s.member ? 5 : 6)
+                        .map((m, i) => (
+                        <Image key={`${m.name}-${i}`} src={m.portrait} alt="" width={80} height={80} unoptimized={m.portrait.startsWith("http")} className="h-10 w-10 rounded-full object-cover object-top grayscale ring-2 ring-black" />
+                      ))}
                   <span className="grid h-10 w-10 place-items-center rounded-full bg-[#1c1c1c] text-[12px] font-semibold text-white/80 ring-2 ring-black">+</span>
                 </div>
                 <p className="mt-3 max-w-[24rem] font-[family-name:var(--font-poppins)] text-[18px] font-medium leading-snug text-white">
