@@ -174,6 +174,43 @@ Refunds are done by hand. Find the payment in Stripe under **Payments** and pres
 Productions whose Studio status starts with **HighLevel** (Kind Kamera, Gourmet Mama and the others from before) keep their dates in HighLevel. Their details, price and how people get in are still edited in Studio. To move one fully into Studio, switch **Dates are set** to **Here**, enter its date, time, room and repeat, publish, then delete its old repeating booking in HighLevel.
 `,
   },
+  {
+    id: "soundplex-referrals",
+    section: "start",
+    title: "SoundPlex: member referrals and the Referrals report",
+    summary: "How members send each other referrals, and what you see in Studio under Members, Referrals.",
+    keywords: ["referral", "referrals", "refer", "fee", "terms", "asks", "top connectors", "pipeline", "report", "members"],
+    body: `
+Members can send each other business from **Referrals** in the members area. Their guide is in the members' Help center, under **Referrals** (/members/help#referrals).
+
+## How it works for members
+
+1. A member presses **Make a referral**, says who they're referring and what they need, and chooses the member to send it to. They see that member's referral terms first.
+2. The member who receives it moves it along: **Sent, Connected, Talking**, then **Closed** or **Not a fit**. The sender is told at each step.
+3. When it closes, both are reminded of the terms. The receiver can mark the fee paid, record the deal value and send a thank-you.
+
+Members can also post **Asks** ("Looking for a videographer for a March shoot"). Others answer with a referral, or press **I can help** to message them. Asks last 30 days.
+
+## Terms and fees
+
+Each member can set their own terms: no fee, a flat fee, a percentage or their own words. Fees are agreed between members. SoundPlex keeps the record and sends the reminder, and never handles the money.
+
+## What you see in Studio
+
+**Members, Referrals** shows:
+
+- The four headline numbers: sent, connected, closed and business counted.
+- How referrals move from sent to closed, and the last six months.
+- **Top connectors**, only for members who switched it on.
+- **Every referral**: who referred whom, who was referred, the stage, the terms and the fee status.
+
+A deal value shows only if the member chose to count it. Contact details for the people referred never show.
+
+## Privacy
+
+Among members, only the two people on a referral see it. Nothing about referrals is on the public website. Members are told that SoundPlex can see referral records in its dashboard.
+`,
+  },
 ];
 
 for (const a of [...SOUNDPLEX].reverse()) {

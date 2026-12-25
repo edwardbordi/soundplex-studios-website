@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { membersBrowser } from "../../../lib/members/browser";
 import { useUnreadMessages } from "../../../lib/members/messages";
+import { newAsksCount, REFERRALS_READ_EVENT, unreadNotices } from "../../../lib/members/referrals";
 import MessageToasts from "./MessageToasts";
 import InstallApp from "./InstallApp";
 import { ROOMS } from "../../../lib/venue/data";
@@ -26,12 +27,16 @@ export const NAV = [
   { href: "/members/calendar", label: "Calendar", d: "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v4M16 3v4" },
   { href: "/members/directory", label: "Members", d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" },
   { href: "/members/rooms", label: "Rooms", d: "M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M14 12h.01" },
+  // Referrals between members (Ed, 2026-12-25): send, receive and track. Shows unread updates.
+  { href: "/members/referrals", label: "Referrals", d: "M16 3h5v5M21 3l-7 7M8 21H3v-5M3 21l7-7" },
   // Private member-to-member messages, in the app only (Ed, 2026-10-30), last in the menu. Shows an unread count.
   { href: "/members/messages", label: "Messages", d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" },
 ] as const;
 /** Settings (Profile, Password, Privacy tabs): bottom of the side menu, last of the phone tabs. */
 // The Visibility Tracker's settings icon (two sliders), as one path (Ed, 2026-10-30).
 export const SETTINGS = { href: "/members/settings", label: "Settings", d: "M4 7h9M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M19 7h1M4 17h9M14 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M19 17h1" };
+/** Help, pinned above Settings like Studio's (Ed, 2026-12-25). */
+export const HELP = { href: "/members/help", label: "Help", d: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" };
 const PROFILE_ICON = "M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10";
 
 const ICON = {
@@ -93,6 +98,24 @@ function toggleSide() {
 // ── Unread messages: the badge on Messages. Live, plus a check whenever the page changes, a
 // conversation is read, or every minute. ──
 const MESSAGES = "/members/messages";
+const REFERRALS = "/members/referrals";
+
+/** Unread referral updates, for the menu badge: on each page change, and at once when they're read. */
+function useUnreadReferrals(path: string) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    // Updates on your referrals, plus asks posted since you last looked at the board.
+    const load = () => Promise.all([unreadNotices(), newAsksCount()]).then(([a, b]) => live && setN(a + b)).catch(() => {});
+    load();
+    window.addEventListener(REFERRALS_READ_EVENT, load);
+    return () => {
+      live = false;
+      window.removeEventListener(REFERRALS_READ_EVENT, load);
+    };
+  }, [path]);
+  return n;
+}
 
 function Badge({ n, className = "" }: { n: number; className?: string }) {
   return (
@@ -245,7 +268,9 @@ export default function MemberShell({ me, theme: initialTheme, children }: { me:
   const photo = s.member && s.photo ? s.photo : me.photo;
   const first = (s.member && s.name) || me.first || "Member";
   const room = ROOMS.find((r) => r.id === s.checkedIn);
-  const unread = useUnreadMessages(true, path);
+  const unreadMsgs = useUnreadMessages(true, path);
+  const unreadRefs = useUnreadReferrals(path);
+  const countFor = (href: string) => (href === MESSAGES ? unreadMsgs : href === REFERRALS ? unreadRefs : 0);
 
   useEffect(() => {
     if (!menu) return;
@@ -324,6 +349,9 @@ export default function MemberShell({ me, theme: initialTheme, children }: { me:
                   <Link href="/members/settings" role="menuitem" onClick={() => setMenu(false)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-(--mx-hover)">
                     <Ico d={PROFILE_ICON} /> Profile &amp; settings
                   </Link>
+                  <Link href={HELP.href} role="menuitem" onClick={() => setMenu(false)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-(--mx-hover)">
+                    <Ico d={HELP.d} /> Help
+                  </Link>
                   <button type="button" role="menuitem" onClick={toggleTheme} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-(--mx-hover)">
                     <Ico d={theme === "light" ? ICON.moon : ICON.sun} /> {theme === "light" ? "Dark mode" : "Light mode"}
                   </button>
@@ -358,10 +386,10 @@ export default function MemberShell({ me, theme: initialTheme, children }: { me:
                   {on && <span className={`absolute top-2 bottom-2 w-[3px] rounded-r bg-(--mx-gold) ${collapsed ? "-left-2" : "-left-3"}`} aria-hidden="true" />}
                   <span className={`relative ${on ? "text-(--mx-gold-text)" : ""}`}>
                     <Ico d={n.d} />
-                    {collapsed && n.href === MESSAGES && unread > 0 && <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full border-2 border-(--mx-side) bg-(--mx-gold)" aria-hidden="true" />}
+                    {collapsed && countFor(n.href) > 0 && <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full border-2 border-(--mx-side) bg-(--mx-gold)" aria-hidden="true" />}
                   </span>
                   {!collapsed && n.label}
-                  {!collapsed && n.href === MESSAGES && unread > 0 && <Badge n={unread} className="ml-auto" />}
+                  {!collapsed && countFor(n.href) > 0 && <Badge n={countFor(n.href)} className="ml-auto" />}
                 </Link>
               );
             })}
@@ -369,23 +397,24 @@ export default function MemberShell({ me, theme: initialTheme, children }: { me:
           {/* Settings, above Collapse (Ed, 2026-10-30). Theme, back to website and sign out live in
               the avatar menu. */}
           <div className={`border-t border-(--mx-line) ${collapsed ? "px-2 py-3" : "p-3"}`}>
-            {(() => {
-              const on = active(SETTINGS.href);
+            {[HELP, SETTINGS].map((item) => {
+              const on = active(item.href);
               return (
                 <Link
-                  href={SETTINGS.href}
+                  key={item.href}
+                  href={item.href}
                   aria-current={on ? "page" : undefined}
-                  title={collapsed ? SETTINGS.label : undefined}
-                  aria-label={collapsed ? SETTINGS.label : undefined}
+                  title={collapsed ? item.label : undefined}
+                  aria-label={collapsed ? item.label : undefined}
                   className={`relative flex items-center rounded-[6px] py-2.5 text-[14.5px] transition-colors ${collapsed ? "justify-center px-0" : "gap-3 px-3"} ${on ? "bg-(--mx-hover) font-medium text-(--mx-text)" : "text-(--mx-muted) hover:bg-(--mx-hover) hover:text-(--mx-text)"}`}
                 >
                   <span className={on ? "text-(--mx-gold-text)" : ""}>
-                    <Ico d={SETTINGS.d} />
+                    <Ico d={item.d} />
                   </span>
-                  {!collapsed && SETTINGS.label}
+                  {!collapsed && item.label}
                 </Link>
               );
-            })()}
+            })}
           </div>
           {/* Collapse / expand, at the very bottom (as in the Visibility Tracker). */}
           <button
@@ -415,16 +444,16 @@ export default function MemberShell({ me, theme: initialTheme, children }: { me:
       <MessageToasts />
 
       {/* Bottom tabs (phone) */}
-      {/* Five tabs on phones (Ed, 2026-10-30): Now, Calendar, Members, Rooms, Messages.
+      {/* Six tabs on phones: Now, Calendar, Members, Rooms, Referrals (2026-12-25), Messages.
           Settings is in the avatar menu ("Profile & settings"), top right. */}
-      <nav aria-label="Members" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-(--mx-line) bg-(--mx-side)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+      <nav aria-label="Members" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-(--mx-line) bg-(--mx-side)/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         {NAV.map((n) => {
           const on = active(n.href);
           return (
             <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] ${on ? "text-(--mx-gold-text)" : "text-(--mx-muted)"}`}>
               <span className="relative">
                 <Ico d={n.d} className="h-[22px] w-[22px]" />
-                {n.href === MESSAGES && unread > 0 && <Badge n={unread} className="absolute -right-2.5 -top-1.5" />}
+                {countFor(n.href) > 0 && <Badge n={countFor(n.href)} className="absolute -right-2.5 -top-1.5" />}
               </span>
               {n.label}
             </Link>

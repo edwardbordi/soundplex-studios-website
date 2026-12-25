@@ -3,9 +3,9 @@ import { buildPageMetadata } from "../../lib/seo";
 import { SITE_NAME, SITE_DESCRIPTION } from "../../lib/site-config";
 
 /**
- * PREVIEW ONLY (Ed, 2026-12-25): the home page's fly-through (the door, the walk in, the empty
- * room), then it ends on the room full of people, with "Find your people. Put your story in
- * motion." Replaces the old "room fills on its own" version. Not indexed, not in the sitemap.
+ * PREVIEW ONLY (Ed, 2026-12-25): the previous home page, kept to switch back to: the door, the
+ * walk in, and it ends on the empty room ("This is where ideas are born."). The home page (/) now
+ * goes on to the full room. Not indexed, not in the sitemap.
  */
 export const metadata = buildPageMetadata({
   title: `${SITE_NAME} — Recording, Podcast & Video Production Studios in Pennsauken, NJ`,
@@ -17,5 +17,5 @@ export const metadata = buildPageMetadata({
 
 export default async function HomeA({ searchParams }: { searchParams: Promise<{ night?: string }> }) {
   const { night } = await searchParams;
-  return <HomeView hero="endfull" night={night} />;
+  return <HomeView hero="flythrough" night={night} />;
 }
