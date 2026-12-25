@@ -75,7 +75,7 @@ export const ROUTE_V2: RouteState[] = [
     scroll: 1.4,
     eyebrow: "The walk in",
     title: "You\u2019ll feel it *before you\u2019ve said a word.*",
-    body: "Every wall is covered in people who made something. Some of them stood in this very room.",
+    body: "Musicians, business owners, artists and creators, all under one roof. You\u2019ll know you\u2019re in the right place.",
   },
   {
     id: "early",
@@ -134,7 +134,7 @@ export const ROUTE_V2: RouteState[] = [
     title: "And you leave with *something started.*",
     // No price here (Ed): the body is the push into the button. "Complimentary tour" is
     // the site's own offer (soundplexstudios.com/membership).
-    body: "The first steps inside and you feel it. The tour is on us \u2014 come find out.",
+    body: "The tour is on us. Come see who you\u2019ll meet.",
     cta: {
       primary: { label: "Book a tour", href: "/start?path=collective&from=hero" },
       secondary: { label: "Join the Collective", href: "/membership" },

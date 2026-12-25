@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { nightById } from "./flythrough-route-v3";
+import { nightById, ROUTE_END_FULL } from "./flythrough-route-v3";
 import ShopSpots from "../ShopSpots";
 
 /** The Ideas scene's still: the empty WoodRoom, whose art has hotspots (lib/gallery/hotspots.ts). */
@@ -34,12 +34,14 @@ import { mountScrollWorld } from "./vendor/scrub-engine";
  * This is the homepage hero (since 2026-09-22). The original room-tour film (Flythrough.tsx)
  * lives on /rooms, untouched.
  */
-export default function FlythroughV3({ night: nightId, basePath = "/" }: { night?: string; basePath?: string }) {
+// endFull: /home-a's version, which ends on the full room (Ed, 2026-12-25). The home page leaves it off.
+export default function FlythroughV3({ night: nightId, basePath = "/", endFull = false }: { night?: string; basePath?: string; endFull?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
   const ssrRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
-  const night = nightById(nightId);
+  const picked = nightById(nightId);
+  const night = endFull ? { ...picked, route: ROUTE_END_FULL } : picked;
   void basePath; // night links used it; the "I'm here to" chips go to /start instead
   // The film's full scroll length, known before the engine runs (2026-11-19). The engine sizes
   // its track as (sum of each scene's scroll + 1) screens; until it has, the mount was 0px
@@ -176,7 +178,10 @@ export default function FlythroughV3({ night: nightId, basePath = "/" }: { night
     let spotsOn: boolean | null = null;
     const checkSpots = (force = false) => {
       const dots = document.querySelectorAll(".sw-route__dot");
-      const lastActive = dots.length > 0 && dots[dots.length - 1].classList.contains("is-active");
+      // The Ideas stop by position in the route (the last one on the home page; third on /home-a,
+      // which goes on to the full room, where the art is covered by people and the spots stay off).
+      const ideasAt = night.route.findIndex((r) => r.id === "early");
+      const lastActive = ideasAt >= 0 && dots.length > ideasAt && dots[ideasAt].classList.contains("is-active");
       // "Rising" = the page below (the `.sw-after` section right after the mount) has
       // actually come into view, measured, not estimated.
       const next = el.nextElementSibling as HTMLElement | null;

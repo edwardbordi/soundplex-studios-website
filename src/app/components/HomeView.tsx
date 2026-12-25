@@ -20,6 +20,10 @@ import ShopSpots from "./ShopSpots";
 import ScrollHero from "./ScrollHero";
 // Version C uses the working copy (V3); the original fly-through is FlythroughV2, untouched.
 import FlythroughV3 from "./widgets/FlythroughV3";
+// /home-tour (Ed, 2026-12-25, for George): the original room-tour film, several scenes through the building.
+import Flythrough from "./widgets/Flythrough";
+// /home-full (Ed, 2026-12-25): the original home fly-through, all six scenes (FlythroughV2, untouched).
+import FlythroughV2 from "./widgets/FlythroughV2";
 import { HeroLive, ThisWeek, ThisWeekTitle } from "./widgets/HomeNow";
 import { getWallLive } from "../../lib/members/members";
 import { getCalendarItems } from "../../lib/events/public";
@@ -92,8 +96,9 @@ const WAYS = [
     n: "03",
     title: "Join the Plex Collective",
     body: "Find your creative community in a third place that works. Connect with like-minded people and collaborate on new ideas.",
-    image: "/flythrough/states/state-B-4.jpg",
-    alt: "Three people deep in conversation on the WoodRoom floor",
+    // The full house (Ed, 2026-12-25): the room full of people reads truer than the three-person shot.
+    image: "/flythrough/states/state-C-2.jpg",
+    alt: "The WoodRoom at SoundPlex full of people talking in groups under the stage lights",
     href: "/membership",
     cta: "How membership works",
   },
@@ -105,8 +110,10 @@ const H2 = "font-[family-name:var(--font-poppins)] text-4xl font-semibold leadin
 /**
  * The home page body, shared by three versions (Ed, 2026-10-29), picked with the Preview switch:
  *   /        hero "flythrough", version C: in through the front doors (THE DEFAULT)
- *   /home-a  hero "fill",       version A: the room fills on its own
+ *   /home-a  hero "endfull",    version A: the home page's scenes, ending on the full room (2026-12-25)
  *   /home-b  hero "scroll",     version B: the room fills as you scroll
+ *   /home-full hero "full",     the original home fly-through, all six scenes (FlythroughV2)
+ *   /home-tour hero "tour",     the original room-tour film (Flythrough.tsx), back for a look
  * Delete the losers' routes once George picks.
  *
  * HOME (Ed, 2026-10-28): clean, not overdone. One photo hero with a slow push-in and a live
@@ -117,7 +124,7 @@ const H2 = "font-[family-name:var(--font-poppins)] text-4xl font-semibold leadin
  * vendor/scrub-engine. It needs the next section to carry `sw-after relative z-30` (the engine
  * pulls it up over the last frame), which the "Three ways in" section gets when hero is C.
  */
-export default async function HomeView({ hero = "fill", night }: { hero?: "fill" | "scroll" | "flythrough"; night?: string }) {
+export default async function HomeView({ hero = "fill", night }: { hero?: "fill" | "scroll" | "flythrough" | "tour" | "full" | "endfull"; night?: string }) {
   const wall = await getWallLive();
   const items = await getCalendarItems();
   const posts = getAllPosts()
@@ -135,6 +142,12 @@ export default async function HomeView({ hero = "fill", night }: { hero?: "fill"
               hall, to the WoodRoom (FlythroughV3 + the scrub engine). ── */}
         {hero === "flythrough" ? (
           <FlythroughV3 night={night} basePath="/" />
+        ) : hero === "endfull" ? (
+          <FlythroughV3 night={night} basePath="/home-a" endFull />
+        ) : hero === "tour" ? (
+          <Flythrough />
+        ) : hero === "full" ? (
+          <FlythroughV2 night={night} basePath="/home-full" />
         ) : /* ── Hero B (preview, /home-b): the room fills as you scroll (ScrollHero). ── */
         hero === "scroll" ? (
           <ScrollHero live={<HeroLive items={items} showSamples={SHOW_SAMPLE_EVENTS} />} />
@@ -181,7 +194,7 @@ export default async function HomeView({ hero = "fill", night }: { hero?: "fill"
         )}
 
         {/* ── Three ways in ── (after the fly-through, `sw-after` pulls it up over the last frame) */}
-        <section className={`px-6 py-24 ${hero === "flythrough" ? "sw-after relative z-30 bg-[#050505]" : ""}`}>
+        <section className={`px-6 py-24 ${hero === "flythrough" || hero === "tour" || hero === "full" || hero === "endfull" ? "sw-after relative z-30 bg-[#050505]" : ""}`}>
           <div className="mx-auto max-w-6xl">
             <Reveal>
               <p className={EYEBROW}>What brings you in</p>
