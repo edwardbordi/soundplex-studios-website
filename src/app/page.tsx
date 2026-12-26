@@ -10,11 +10,12 @@ export const metadata = buildPageMetadata({
 });
 
 /**
- * Home: version C, the fly-through in through the front doors (Ed, 2026-10-29: the default now).
- * Previews: A (the room fills on its own) at /home-a, B (fills as you scroll) at /home-b.
+ * Home (Ed, 2026-12-25): the fly-through in through the front doors, through the empty room, and
+ * ending on the room full of people ("Your people are already here."). The earlier version, which
+ * stops on the empty room, is now the preview at /home-a.
  * ?night= picks the fly-through's night (only the ready ones are offered).
  */
 export default async function Home({ searchParams }: { searchParams: Promise<{ night?: string }> }) {
   const { night } = await searchParams;
-  return <HomeView hero="flythrough" night={night} />;
+  return <HomeView hero="endfull" night={night} />;
 }

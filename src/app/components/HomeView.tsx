@@ -141,9 +141,9 @@ export default async function HomeView({ hero = "fill", night }: { hero?: "fill"
         {/* ── Hero C (the home page, /): the fly-through: in through the front doors, down the
               hall, to the WoodRoom (FlythroughV3 + the scrub engine). ── */}
         {hero === "flythrough" ? (
-          <FlythroughV3 night={night} basePath="/" />
+          <FlythroughV3 night={night} basePath="/home-a" />
         ) : hero === "endfull" ? (
-          <FlythroughV3 night={night} basePath="/home-a" endFull />
+          <FlythroughV3 night={night} basePath="/" endFull />
         ) : hero === "tour" ? (
           <Flythrough />
         ) : hero === "full" ? (

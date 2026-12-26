@@ -279,6 +279,128 @@ export async function setWallOrder(ids: string[]): Promise<MembersResult> {
   return { ok: true, message: "Wall order saved. The public wall shows it now." };
 }
 
+/**
+ * The referrals report for Studio → Members → Referrals (Ed, 2026-12-25): the totals, the last six
+ * months, the opted-in top connectors, and every referral in one table. Deal values show only
+ * where the member chose to count them; the referred person's contact details are never included.
+ * Inside Studio only, never on the public website.
+ */
+export type ReferralRow = {
+  id: string;
+  createdAt: string;
+  kind: "client" | "intro";
+  giver: string;
+  receiver: string;
+  prospect: string;
+  stage: string;
+  terms: string | null;
+  feePaidAt: string | null;
+  /** Only when the member chose to count it; otherwise null. */
+  valueCents: number | null;
+  valuePrivate: boolean;
+  closedAt: string | null;
+  thanked: boolean;
+};
+export type ReferralReport = {
+  made: number;
+  connected: number;
+  talking: number;
+  closed: number;
+  notFit: number;
+  open: number;
+  feesPaid: number;
+  valueCents: number;
+  valueCount: number;
+  thisMonth: number;
+  months: { label: string; sent: number; closed: number }[];
+  top: { name: string; given: number; closed: number }[];
+  rows: ReferralRow[];
+};
+
+export async function referralReport(): Promise<{ ok: true; report: ReferralReport } | { ok: false; error: string }> {
+  await studio.requireAdmin();
+  if (!membersAdminConfigured()) return { ok: false, error: "not-configured" };
+  const admin = membersAdmin();
+  const { data, error } = await admin
+    .from("referrals")
+    .select("id, kind, giver_id, receiver_id, prospect_name, stage, terms, connected_at, fee_paid_at, value_cents, value_visibility, created_at, closed_at, thanked_at")
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  if (error) return { ok: false, error: /referrals/.test(error.message) ? "Run the referrals migration first (20261225000001)." : error.message };
+  type Raw = { id: string; kind: "client" | "intro"; giver_id: string; receiver_id: string; prospect_name: string; stage: string; terms: string | null; connected_at: string | null; fee_paid_at: string | null; value_cents: number | null; value_visibility: string; created_at: string; closed_at: string | null; thanked_at: string | null };
+  const raw = (data ?? []) as Raw[];
+
+  const ids = [...new Set(raw.flatMap((r) => [r.giver_id, r.receiver_id]))];
+  const { data: names } = ids.length ? await admin.from("members").select("id, first_name, last_name").in("id", ids) : { data: [] };
+  const nameOf = new Map(((names ?? []) as { id: string; first_name: string; last_name: string }[]).map((m) => [m.id, [m.first_name, m.last_name].filter(Boolean).join(" ") || "A member"]));
+
+  const counts = (r: Raw) => r.value_visibility === "totals" && r.value_cents != null;
+  const counted = raw.filter((r) => r.stage === "closed" && counts(r) && r.value_cents);
+
+  // The last six months, oldest first.
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    const inMonth = (iso: string | null) => {
+      if (!iso) return false;
+      const x = new Date(iso);
+      return `${x.getFullYear()}-${x.getMonth()}` === key;
+    };
+    return { label: d.toLocaleDateString("en-US", { month: "short" }), sent: raw.filter((r) => inMonth(r.created_at)).length, closed: raw.filter((r) => inMonth(r.closed_at)).length };
+  });
+
+  // Top connectors: only members who switched it on in their own settings.
+  const { data: opted } = await admin.from("referral_settings").select("member_id").eq("leaderboard", true);
+  const on = new Set(((opted ?? []) as { member_id: string }[]).map((x) => x.member_id));
+  const by = new Map<string, { given: number; closed: number }>();
+  for (const r of raw) {
+    if (!on.has(r.giver_id)) continue;
+    const t = by.get(r.giver_id) ?? { given: 0, closed: 0 };
+    t.given++;
+    if (r.stage === "closed") t.closed++;
+    by.set(r.giver_id, t);
+  }
+  const top = [...by.entries()]
+    .map(([id, t]) => ({ name: nameOf.get(id) ?? "A member", ...t }))
+    .sort((a, b) => b.closed - a.closed || b.given - a.given)
+    .slice(0, 10);
+
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  return {
+    ok: true,
+    report: {
+      made: raw.length,
+      connected: raw.filter((r) => r.connected_at).length,
+      talking: raw.filter((r) => r.stage === "talking").length,
+      closed: raw.filter((r) => r.stage === "closed").length,
+      notFit: raw.filter((r) => r.stage === "not_fit").length,
+      open: raw.filter((r) => r.stage === "made" || r.stage === "connected" || r.stage === "talking").length,
+      feesPaid: raw.filter((r) => r.fee_paid_at).length,
+      valueCents: counted.reduce((a, r) => a + Number(r.value_cents ?? 0), 0),
+      valueCount: counted.length,
+      thisMonth: raw.filter((r) => r.created_at >= monthStart).length,
+      months,
+      top,
+      rows: raw.map((r) => ({
+        id: r.id,
+        createdAt: r.created_at,
+        kind: r.kind,
+        giver: nameOf.get(r.giver_id) ?? "A member",
+        receiver: nameOf.get(r.receiver_id) ?? "A member",
+        prospect: r.prospect_name,
+        stage: r.stage,
+        terms: r.terms,
+        feePaidAt: r.fee_paid_at,
+        valueCents: counts(r) ? Number(r.value_cents) : null,
+        valuePrivate: r.value_cents != null && !counts(r),
+        closedAt: r.closed_at,
+        thanked: !!r.thanked_at,
+      })),
+    },
+  };
+}
+
 export async function removeMember(id: string): Promise<MembersResult> {
   await studio.requireAdmin();
   if (!membersAdminConfigured()) return { ok: false, error: "The members database isn’t connected yet." };

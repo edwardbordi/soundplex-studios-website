@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Button, Card, EmptyState, PageHeader, StatusPill, Tabs } from "@realiizlabs/admin/shell";
+import { useCallback, useState, useTransition } from "react";
+import { Button, Card, EmptyState, PageHeader, StatusPill } from "@realiizlabs/admin/shell";
 import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
 import RosterPanel from "./RosterPanel";
 import RowMenu from "./RowMenu";
-import WallOrder from "./WallOrder";
+import CollectiveTabs from "./CollectiveTabs";
 import { profileProgress } from "@/lib/members/profile";
 import { formatPhone } from "@/lib/phone";
 
@@ -15,7 +15,7 @@ type MemberRow = AdminMember;
  * The Members screen inside Studio, built from Studio's own pieces (PageHeader, Tabs, the
  * rz-table, StatusPill) so it matches the Connection Wall and every other list (Ed, 2026-10-28).
  */
-type Filter = "all" | "active" | "paused";
+type Filter = "all" | "active" | "paused" | "waiting";
 
 const fullName = (m: MemberRow) => [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email;
 /** "Dec 22", with the year only when it isn't this year: keeps the Invited column narrow. */
@@ -30,17 +30,23 @@ export default function MembersManager({
   loadError,
   roster = [],
   rosterError = null,
+  tabs = false,
 }: {
   initial: MemberRow[];
   configured: boolean;
   loadError: string | null;
   roster?: RosterRow[];
   rosterError?: string | null;
+  /** Members · Wall order · Referrals, under the page header (Ed, 2026-12-25), given this tab's buttons. */
+  tabs?: boolean;
 }) {
   const [members, setMembers] = useState(initial);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<Filter>("all");
+  const [q, setQ] = useState("");
+  const [waiting, setWaiting] = useState(roster.length);
+  const onCount = useCallback((n: number) => setWaiting(n), []);
   const [inviting, setInviting] = useState(false);
   const [importing, setImporting] = useState(false);
 
@@ -60,7 +66,10 @@ export default function MembersManager({
     );
   }
 
-  const shown = members.filter((m) => filter === "all" || m.status === filter);
+  const needle = q.trim().toLowerCase();
+  const shown = members
+    .filter((m) => filter === "all" || m.status === filter)
+    .filter((m) => !needle || `${m.first_name} ${m.last_name} ${m.email} ${m.role} ${m.business ?? ""}`.toLowerCase().includes(needle));
   const count = (s: "active" | "paused") => members.filter((m) => m.status === s).length;
 
   const invite = (form: HTMLFormElement) => {
@@ -120,17 +129,23 @@ export default function MembersManager({
         eyebrow="People/members"
         title="Members"
         subtitle="The Plex Collective. Invite someone once their membership is paid; they get an email to set up their account. Pause a membership that lapses; they keep their profile but see nothing."
-        actions={
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => { setImporting((v) => !v); setInviting(false); }}>
+      />
+      {/* Import and Invite belong to the Members tab: on the tab row's right (Ed, 2026-12-25). */}
+      {tabs && (
+        <CollectiveTabs
+          view="members"
+          actions={
+          <>
+            <Button size="sm" variant="secondary" onClick={() => { setImporting((v) => !v); setInviting(false); }}>
               {importing ? "Close import" : "Import list"}
             </Button>
-            <Button variant="primary" onClick={() => { setInviting((v) => !v); setImporting(false); }}>
+            <Button size="sm" variant="primary" onClick={() => { setInviting((v) => !v); setImporting(false); }}>
               {inviting ? "Close" : "Invite member"}
             </Button>
-          </div>
-        }
-      />
+          </>
+          }
+        />
+      )}
 
       {inviting && (
         <form
@@ -197,11 +212,49 @@ export default function MembersManager({
       {loadError && <p className="mb-4 text-sm text-red-600">Couldn’t load the list: {loadError}</p>}
 
       {/* Below the invite form (Ed, 2026-12-22): the form opens at the top, the list waits under it. */}
-      <RosterPanel importing={importing} onCloseImport={() => setImporting(false)} initial={roster} rosterError={rosterError} memberEmails={members.map((m) => m.email)} />
+      {/* One filter row (Ed, 2026-12-25, option A): All · Active · Paused · Waiting to join, and a
+          search. "Waiting to join" is the imported list, shown in place of the members table. */}
+      {/* The same list controls as Studio's own lists (Studio Productions): search, then the switch. */}
+      <div className="rz-listctl mb-5">
+        <input
+          type="search"
+          className="rz-listctl__search"
+          style={{ width: 300 }}
+          placeholder="Search members"
+          aria-label="Search members"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          disabled={filter === "waiting"}
+        />
+        <div className="rz-modeseg" role="tablist" aria-label="Show">
+          {(
+            [
+              ["all", "All", members.length],
+              ["active", "Active", count("active")],
+              ["paused", "Paused", count("paused")],
+              ["waiting", "Waiting to join", waiting],
+            ] as const
+          ).map(([id, text, n]) => (
+            <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)}>
+              {text} <span style={{ color: "var(--text-muted)" }}>{n}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {requests.length > 0 && (
+      <RosterPanel
+        importing={importing}
+        onCloseImport={() => setImporting(false)}
+        initial={roster}
+        rosterError={rosterError}
+        memberEmails={members.map((m) => m.email)}
+        showList={filter === "waiting"}
+        onCount={onCount}
+      />
+
+      {filter !== "waiting" && requests.length > 0 && (
         <div className="mb-6">
-          <Card title={`Asking to be on the public wall (${requests.length})`}>
+          <Card title={<>Asking to be on the public wall <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{requests.length}</span></>}>
             <p className="mb-4 text-sm" style={{ color: "var(--text-muted)" }}>
               Approve and they appear on the Connection Wall within a few minutes, exactly as shown here. Never their contact details.
             </p>
@@ -239,26 +292,10 @@ export default function MembersManager({
         </div>
       )}
 
-      {/* The wall in miniature: George drags members into the order visitors see (Ed, 2026-12-24). */}
-      <WallOrder
-        members={members}
-        onSaved={(ids) => setMembers((list) => list.map((x) => (ids.includes(x.id) ? { ...x, wall_order: ids.indexOf(x.id) + 1 } : x)))}
-      />
-
-      {members.length === 0 ? (
+      {filter === "waiting" ? null : members.length === 0 ? (
         <EmptyState title="No members yet">Invite the first one above.</EmptyState>
       ) : (
         <>
-          <Tabs
-            label="Show"
-            value={filter}
-            onChange={(v) => setFilter(v as Filter)}
-            options={[
-              { value: "all", label: "All", suffix: String(members.length) },
-              { value: "active", label: "Active", suffix: String(count("active")) },
-              { value: "paused", label: "Paused", suffix: String(count("paused")) },
-            ]}
-          />
           <div className="rz-table-wrap">
             <table className="rz-table">
               <thead>
@@ -273,7 +310,7 @@ export default function MembersManager({
               <tbody>
                 {shown.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="rz-muted">Nobody here with that filter.</td>
+                    <td colSpan={5} className="rz-muted">Nobody matches that.</td>
                   </tr>
                 ) : (
                   shown.map((m) => (

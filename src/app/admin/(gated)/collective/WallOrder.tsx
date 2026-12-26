@@ -66,7 +66,7 @@ export default function WallOrder({ members, onSaved }: { members: AdminMember[]
 
   return (
     <div className="mb-6">
-      <Card title={`Wall order (${saved.length})`}>
+      <Card title={<>Wall order <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{saved.length}</span></>}>
         <p className="mb-4 text-sm" style={{ color: "var(--text-muted)" }}>
           This is the public wall in miniature, in the order visitors see it. Drag a member to a new
           place, then save. The invitation card always closes the wall.

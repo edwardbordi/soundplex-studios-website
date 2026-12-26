@@ -67,9 +67,9 @@ export const PREVIEW_TEST_URL = "https://soundplex-studios-website.vercel.app";
  */
 export const PREVIEW_VARIANTS: { href: string; label: string }[] = [
   // Ed, 2026-10-29: three home heroes for George to choose between. C (the fly-through) is the default home.
-  { href: "/home-a", label: "A · Ends on a full room" },
+  { href: "/", label: "Home · Ends on a full room" },
+  { href: "/home-a", label: "A · Ends on the empty room" },
   { href: "/home-b", label: "B · Fills as you scroll" },
-  { href: "/", label: "C · Walk in the doors" },
 ];
 
 /** Last PageSpeed Insights snapshot, filled in by hand after a run. */
