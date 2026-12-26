@@ -5,7 +5,7 @@ import Footer from "../../components/Footer";
 import SignInForm from "./SignInForm";
 import { buildPageMetadata } from "../../../lib/seo";
 import { SITE_NAME } from "../../../lib/site-config";
-import { MEMBERS } from "../../../lib/venue/data";
+import { membersAdmin, membersAdminConfigured } from "../../../lib/members/server";
 
 export const metadata = buildPageMetadata({
   title: `Member sign-in — ${SITE_NAME}`,
@@ -18,19 +18,30 @@ export const metadata = buildPageMetadata({
 /**
  * /members/sign-in?next=/somewhere (Ed, 2026-10-28). Left: the welcome, who's in, and what's
  * inside. Right: the sign-in card floating on the Wood Room, its edges fading into the black.
- * "In the building now" is SAMPLE until real check-ins land (members phase 3); the site-wide
- * Live pill is hidden on /members pages so the two never disagree.
+ * "In the building now" is the real count of members checked in right now (Ed, 2026-12-25: it was
+ * sample faces). A number only: this page is public, and members agreed to be seen by members,
+ * not by visitors, so no names or photos. Hidden when no one is in.
  */
-const HERE_NOW = MEMBERS.slice(0, 4);
+async function hereNow(): Promise<number> {
+  if (!membersAdminConfigured()) return 0;
+  try {
+    const { data } = await membersAdmin().from("check_ins").select("member_id, members!inner(status)").eq("kind", "here").eq("members.status", "active").gt("expires_at", new Date().toISOString());
+    return new Set(((data ?? []) as { member_id: string }[]).map((r) => r.member_id)).size;
+  } catch {
+    return 0;
+  }
+}
 
 const INSIDE: { title: string; note: string; d: string }[] = [
   { title: "Who’s here now", note: "See who’s in which room before you head over.", d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" },
   { title: "Members-only nights", note: "RSVP in one tap, and see who else is going.", d: "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4" },
-  { title: "20% off every ticket", note: "Your member price shows when you’re signed in.", d: "M9 14l6-6M9.5 8.5h.01M14.5 13.5h.01M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21z" },
+  // Was "20% off every ticket", the demo's sample discount; real productions have one price (2026-12-25).
+  { title: "Rooms at the member rate", note: "Book a room for your own sessions, right from the members area.", d: "M3 21h18M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M14 12h.01" },
 ];
 
 export default async function MemberSignInPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
+  const here = await hereNow();
   // Only ever send people back to a page on this site.
   const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/members";
   const bookTour = (
@@ -89,20 +100,13 @@ export default async function MemberSignInPage({ searchParams }: { searchParams:
                 </div>
               </div>
 
-              {/* Who's inside right now, just under the door. */}
-              <div className="relative mt-6 flex items-center gap-3">
-                <div className="flex">
-                  {HERE_NOW.map((m, i) => (
-                    <span key={m.name} className={`relative h-9 w-9 overflow-hidden rounded-full border-2 border-[#050505] ${i ? "-ml-3" : ""}`}>
-                      <Image src={m.photo} alt="" fill sizes="36px" className="object-cover" />
-                    </span>
-                  ))}
-                </div>
-                <p className="text-[14px] leading-snug text-white/75">
+              {/* Who's in right now, just under the door: the real count, and only when someone is. */}
+              {here > 0 && (
+                <p className="relative mt-6 text-[14px] leading-snug text-white/75">
                   <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#4cc773] align-middle shadow-[0_0_0_3px_rgba(76,199,115,0.18)]" aria-hidden="true" />
-                  {HERE_NOW.length} members in the building now
+                  {here === 1 ? "1 member is in the building now" : `${here} members in the building now`}
                 </p>
-              </div>
+              )}
             </div>
 
             <div className="lg:hidden">{bookTour}</div>
