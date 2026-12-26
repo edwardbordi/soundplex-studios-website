@@ -22,6 +22,11 @@ const DEFAULT_CALENDAR_ID = "IC8oADVnyPVcQfY5OUVx";
 
 type Json = Record<string, unknown>;
 
+/** The calendar tours are booked on (the Contact page and the thank-you page): NEXT_PUBLIC_TOUR_CALENDAR_ID, else George's. */
+export function tourCalendarId(): string | undefined {
+  return process.env.NEXT_PUBLIC_TOUR_CALENDAR_ID || undefined;
+}
+
 export function askHighLevel(): { token: string; locationId: string; calendarId: string } | null {
   const token = process.env.HIGHLEVEL_TOKEN;
   const locationId = process.env.HIGHLEVEL_LOCATION_ID;
@@ -162,6 +167,8 @@ export async function book(b: {
   /** For a room: its name, for the appointment title, and how many hours (2 minimum). */
   roomName?: string;
   hours?: number;
+  /** A tour booked from the page's own calendar (Contact, thank-you), not from the Ask chat. */
+  tour?: boolean;
   firstName: string;
   lastName: string;
   email: string;
@@ -186,7 +193,7 @@ export async function book(b: {
       for (let h = 1; h < b.hours; h++) if (!all.has(start + h * 3_600_000)) return { ok: false, taken: true };
     }
 
-    const id = await upsertContact({ firstName: b.firstName, lastName: b.lastName, email: b.email, phone: b.phone, source: b.roomName ? "Members area room booking" : "soundplexstudios.com Ask widget" });
+    const id = await upsertContact({ firstName: b.firstName, lastName: b.lastName, email: b.email, phone: b.phone, source: b.roomName ? "Members area room booking" : b.tour ? "soundplexstudios.com tour booking" : "soundplexstudios.com Ask widget" });
     if (!id) return { ok: false, taken: false };
     const name = [b.firstName, b.lastName].filter(Boolean).join(" ");
     const appt = await hl("/calendars/events/appointments", {
@@ -197,7 +204,7 @@ export async function book(b: {
         contactId: id,
         startTime: b.slot,
         ...(b.hours ? { endTime: new Date(start + b.hours * 3_600_000).toISOString() } : {}),
-        title: b.roomName ? `${b.roomName} · ${name} (member, ${b.hours ?? 2}h)` : `${name} · booked from the website`,
+        title: b.roomName ? `${b.roomName} · ${name} (member, ${b.hours ?? 2}h)` : b.tour ? `${name} · tour of SoundPlex` : `${name} · booked from the website`,
         appointmentStatus: "confirmed",
         toNotify: true,
         // A room for 2–8 hours: HighLevel only accepts its own slot length (an hour) unless told to
@@ -214,10 +221,10 @@ export async function book(b: {
       // Only a real clash is "taken"; anything else is "couldn't book just now".
       return { ok: false, taken: appt.status === 409 || /not available|already booked|slot.*taken/i.test(String((appt.json as Json).message ?? "")) };
     }
-    await tag(id, b.roomName ? ["member-room-booking", "source-members-area"] : ["ask-booked", "source-ask-widget", ...(b.smsConsent ? ["sms-consent-yes"] : [])]);
+    await tag(id, b.roomName ? ["member-room-booking", "source-members-area"] : [...(b.tour ? ["tour-booked", "source-website"] : ["ask-booked", "source-ask-widget"]), ...(b.smsConsent ? ["sms-consent-yes"] : [])]);
     await note(
       id,
-      `${b.roomName ? `ROOM BOOKED by a member, ${b.roomName} for ${b.hours ?? 2} hours` : "BOOKED from the website's Ask widget"} (${b.page}): ${new Date(start).toLocaleString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}.` +
+      `${b.roomName ? `ROOM BOOKED by a member, ${b.roomName} for ${b.hours ?? 2} hours` : b.tour ? "TOUR BOOKED from the website's calendar" : "BOOKED from the website's Ask widget"} (${b.page}): ${new Date(start).toLocaleString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}.` +
         (b.note ? `\n\nWhat they said they need:\n${b.note}` : "") +
         (b.smsConsent
           ? `\n\nText-message consent (A2P proof):\nConsent checkbox: CHECKED\nTimestamp: ${b.at}\nPage: ${b.page}\nIP address: ${b.ip}\nConsent wording shown: "${SMS_CONSENT_TEXT}"`

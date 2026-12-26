@@ -3,8 +3,8 @@ import Footer from "../components/Footer";
 import Survey from "../components/widgets/Survey";
 import { buildPageMetadata } from "../../lib/seo";
 import { SITE_NAME } from "../../lib/site-config";
-import { ROOMS, USES, type RoomContext } from "../../lib/survey/flow";
-import { getAllRooms } from "../../lib/rooms/rooms";
+import { ROOMS, USES } from "../../lib/survey/flow";
+import { surveyRooms } from "../../lib/survey/rooms";
 // Not a hook, despite the name; renamed so the hooks lint rule doesn't mistake it for one.
 import { useById as findUse } from "../../lib/rooms/uses";
 
@@ -30,16 +30,7 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
   const use = findUse(params.use)?.id;
   if (use && USES.some((u) => u.value === use)) initialAnswers.use = use;
   // Room facts for the survey, so it can talk about the room you picked.
-  const rooms: RoomContext[] = getAllRooms().map(({ frontmatter: r }) => ({
-    slug: r.slug,
-    name: r.name,
-    ref: /^studio\b/i.test(r.name) ? r.name : `the ${r.name}`,
-    tagline: r.tagline,
-    ...(r.capacity ? { capacity: r.capacity } : {}),
-    uses: r.uses,
-    image: r.heroImage,
-    imageAlt: r.heroImageAlt,
-  }));
+  const rooms = surveyRooms();
   return (
     <>
       <Nav />

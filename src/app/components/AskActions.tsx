@@ -67,7 +67,27 @@ function Consent({ on, set, required }: { on: boolean; set: (v: boolean) => void
 
 type Day = { day: string; slots: string[] };
 
-export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (summary: string) => void; onCancel: () => void }) {
+/**
+ * variant "page": the same flow as the page's own tour calendar (Contact, thank-you), dark like the
+ * rest of the site, in place of HighLevel's white embed (Ed, 2026-12-26). It books a tour on the
+ * tour calendar, larger, with no "Back to chat"; onUnavailable lets the page fall back to the phone.
+ */
+export function BookFlow({
+  path,
+  onDone,
+  onCancel,
+  variant = "chat",
+  onUnavailable,
+}: {
+  path: string;
+  onDone: (summary: string) => void;
+  onCancel?: () => void;
+  variant?: "chat" | "page";
+  onUnavailable?: () => void;
+}) {
+  const page = variant === "page";
+  const ev = page ? "tour_book" : "ask_book";
+  const input = page ? `${field} sm:!px-4 sm:!py-3 sm:!text-[15px]` : field;
   const [days, setDays] = useState<Day[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [dayIdx, setDayIdx] = useState(0);
@@ -83,9 +103,10 @@ export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (su
   const loadSlots = () => {
     setDays(null);
     setLoadErr("");
-    fetch("/api/ask/slots")
+    fetch(page ? "/api/ask/slots?for=tour" : "/api/ask/slots")
       .then((r) => r.json())
       .then((d: { enabled?: boolean; days?: Day[]; error?: string }) => {
+        if (!d.enabled && onUnavailable) return onUnavailable();
         if (!d.enabled) return setLoadErr("Booking isn’t open here yet. Use the short form at /start, or call (609) 697-2077.");
         if (d.error || !d.days?.length) return setLoadErr(d.error ?? "No open times in the next two weeks. Text George instead, or call (609) 697-2077.");
         setDays(d.days);
@@ -93,23 +114,23 @@ export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (su
       })
       .catch(() => setLoadErr("Couldn’t read George’s calendar just now. Try again in a moment."));
   };
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- load the open times once, on show
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- load the open times once, on show
   useEffect(loadSlots, []);
 
   const submit = async (confirmTypo = false) => {
     setErr("");
     setState("busy");
-    pushDataLayerEvent("ask_book_submit", { page: path });
+    pushDataLayerEvent(`${ev}_submit`, { page: path });
     try {
       const r = await fetch("/api/ask/book", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slot, ...f, smsConsent: sms, page: path, typoConfirmed: confirmTypo || typoOk, fax }),
+        body: JSON.stringify({ slot, ...f, smsConsent: sms, page: path, typoConfirmed: confirmTypo || typoOk, fax, tour: page }),
       });
       const d = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string; taken?: boolean; suggestion?: string };
       if (d.ok) {
-        pushDataLayerEvent("ask_book_done", { page: path });
-        onDone(`Booked: ${whenLabel(slot)} with George. A confirmation is on its way to ${f.email}.`);
+        pushDataLayerEvent(`${ev}_done`, { page: path });
+        onDone(`${page ? "Your tour is booked" : "Booked"}: ${whenLabel(slot)} with George. A confirmation is on its way to ${f.email}.`);
         return;
       }
       setErr(d.error ?? "Couldn’t book it just now.");
@@ -127,17 +148,18 @@ export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (su
     }
   };
 
-  const head = <FlowHead title="Book a time with George" onCancel={onCancel} />;
+  const head = page || !onCancel ? null : <FlowHead title="Book a time with George" onCancel={onCancel} />;
+  const box = page ? "rounded-[4px] border border-white/10 bg-white/[0.02] p-5 sm:p-7 text-[14px]" : "mt-2 rounded-[8px] border p-3";
   if (loadErr)
     return (
-      <div className="mt-2 rounded-[8px] border border-white/10 p-3 text-[12.5px] text-white/60">
+      <div className={`${box} border-white/10 text-white/60 ${page ? "" : "text-[12.5px]"}`}>
         {head}
         {loadErr}
       </div>
     );
   if (!days)
     return (
-      <div className="mt-2 rounded-[8px] border border-white/10 p-3 text-[12.5px] text-white/50">
+      <div className={`${box} border-white/10 text-white/50 ${page ? "" : "text-[12.5px]"}`}>
         {head}
         Reading George’s calendar…
       </div>
@@ -145,11 +167,11 @@ export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (su
 
   const d = days[dayIdx];
   return (
-    <div className="mt-2 rounded-[8px] border border-[#d4a030]/35 p-3">
+    <div className={`${box} ${page ? "" : "border-[#d4a030]/35"}`}>
       {head}
       {state === "pick" || !slot ? (
         <>
-          <div className="text-[12px] text-white/50">Pick a day, then a time (Eastern):</div>
+          <div className={page ? "text-[14px] text-white/55" : "text-[12px] text-white/50"}>Pick a day, then a time (Eastern):</div>
           {err && <div className="mt-1.5 text-[12px] text-[#e2b34e]">{err}</div>}
           <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
             {days.map((x, i) => (
@@ -157,14 +179,14 @@ export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (su
                 key={x.day}
                 type="button"
                 onClick={() => setDayIdx(i)}
-                className={`shrink-0 rounded-[6px] border px-3 py-1.5 text-[12px] transition-colors ${i === dayIdx ? "border-[#d4a030] bg-[#d4a030]/15 text-[#e2b34e]" : "border-white/15 text-white/65 hover:border-white/35"}`}
+                className={`shrink-0 rounded-[6px] border transition-colors ${page ? "px-4 py-2.5 text-[14px]" : "px-3 py-1.5 text-[12px]"} ${i === dayIdx ? "border-[#d4a030] bg-[#d4a030]/15 text-[#e2b34e]" : "border-white/15 text-white/65 hover:border-white/35"}`}
               >
                 {dayLabel(x.day)}
               </button>
             ))}
           </div>
-          <div className="mt-2 grid grid-cols-3 gap-1.5">
-            {d.slots.slice(0, 12).map((s) => (
+          <div className={page ? "mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6" : "mt-2 grid grid-cols-3 gap-1.5"}>
+            {d.slots.slice(0, page ? 24 : 12).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -173,7 +195,7 @@ export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (su
                   setErr("");
                   setState("details");
                 }}
-                className="rounded-[6px] border border-white/15 py-1.5 text-[12.5px] text-white/80 transition-colors hover:border-[#d4a030]/70 hover:text-[#e2b34e]"
+                className={`rounded-[6px] border border-white/15 text-white/80 transition-colors hover:border-[#d4a030]/70 hover:text-[#e2b34e] ${page ? "py-2.5 text-[14px]" : "py-1.5 text-[12.5px]"}`}
               >
                 {timeLabel(s)}
               </button>
@@ -186,20 +208,20 @@ export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (su
             e.preventDefault();
             void submit();
           }}
-          className="space-y-2"
+          className={page ? "mx-auto max-w-xl space-y-3" : "space-y-2"}
         >
           <div className="flex items-baseline justify-between gap-2">
-            <div className="text-[13px] font-medium text-white">{whenLabel(slot)}</div>
+            <div className={`font-medium text-white ${page ? "text-[16px]" : "text-[13px]"}`}>{whenLabel(slot)}</div>
             <button type="button" onClick={() => setState("pick")} className="shrink-0 text-[12px] text-white/50 underline underline-offset-2 hover:text-white">
               Change
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <input className={field} placeholder="First name" autoComplete="given-name" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} required maxLength={60} />
-            <input className={field} placeholder="Last name" autoComplete="family-name" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} maxLength={60} />
+            <input className={input} placeholder="First name" autoComplete="given-name" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} required maxLength={60} />
+            <input className={input} placeholder="Last name" autoComplete="family-name" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} maxLength={60} />
           </div>
           <input
-            className={field}
+            className={input}
             type="email"
             placeholder="Email"
             autoComplete="email"
@@ -238,8 +260,8 @@ export function BookFlow({ path, onDone, onCancel }: { path: string; onDone: (su
               </button>
             </div>
           )}
-          <input className={field} type="tel" inputMode="tel" placeholder="Mobile" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: formatPhone(e.target.value) })} required />
-          <input className={field} placeholder="What would you like to talk about? (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={600} />
+          <input className={input} type="tel" inputMode="tel" placeholder="Mobile" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: formatPhone(e.target.value) })} required />
+          <input className={input} placeholder="What would you like to talk about? (optional)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={600} />
           <Consent on={sms} set={setSms} />
           {/* Honeypot: real people never see it. */}
           <input className="hidden" tabIndex={-1} autoComplete="off" value={fax} onChange={(e) => setFax(e.target.value)} aria-hidden="true" />

@@ -211,7 +211,7 @@ export default function AboutPage() {
                 <Reveal delay={180}>
                   <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4">
                     <Link href="/start?path=collective&from=about" className="evp__btn group">Book a tour with George<ForwardArrow /></Link>
-                    <Link href="/contact-us" className="card-cta group inline-flex items-center gap-2 whitespace-nowrap">Talk to us<ForwardArrow /></Link>
+                    <Link href="/start" className="card-cta group inline-flex items-center gap-2 whitespace-nowrap">Talk to us<ForwardArrow /></Link>
                   </div>
                 </Reveal>
               </div>
