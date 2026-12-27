@@ -2,7 +2,8 @@ import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { isAllowedOrigin } from "../../../lib/api-guard";
 import { checkEmail } from "../../../lib/email";
-import { RSVP_TAG, bookRsvp, cancelRsvp, liveRsvps, myRsvps } from "../../../lib/highlevel/rsvp";
+import { RSVP_TAG, bookRsvp, cancelRsvp, liveRsvps, myRsvps, stillBooked } from "../../../lib/highlevel/rsvp";
+import { getCheckout } from "../../../lib/stripe";
 import { currentMember } from "../../../lib/members/server";
 import { findSession as findLiveSession } from "../../../lib/events/sessions";
 
@@ -50,8 +51,32 @@ async function findSession(key: string) {
   return { room: found.room, booking: { start: found.start, end: found.end }, production: { slug: fm.slug, title: fm.title, capacity: found.capacity }, membersOnly: found.membersOnly } as const;
 }
 
+/**
+ * Which of this browser's ticket purchases (?paid=cs_…,cs_…) are still booked in HighLevel
+ * (Ed, 2026-12-27): one cancelled in HighLevel or refunded in Stripe stops saying "You have a ticket".
+ * A purchase that can't be checked counts as still on.
+ */
+async function livePaid(request: Request): Promise<string[]> {
+  const ids = (new URL(request.url).searchParams.get("paid") ?? "")
+    .split(",")
+    .filter((x) => /^cs_[A-Za-z0-9_]{8,200}$/.test(x))
+    .slice(0, 10);
+  const out: string[] = [];
+  await Promise.all(
+    ids.map(async (id) => {
+      const c = await getCheckout(id).catch(() => null);
+      if (!c) return void out.push(id); // Stripe didn't answer: keep
+      if (!c.paid || !c.metadata.key || !c.metadata.email) return;
+      const on = await stillBooked(c.metadata.key, c.metadata.email).catch(() => null);
+      if (on !== false) out.push(id);
+    }),
+  );
+  return out;
+}
+
 export async function GET(request: Request) {
   const m = await currentMember().catch(() => null);
+  const paid = await livePaid(request);
   if (!m || m.status !== "active") {
     // A visitor's browser asks which of ITS appointments are still on (?check=id,id), so a
     // cancellation from the email's link shows here too.
@@ -59,9 +84,9 @@ export async function GET(request: Request) {
       .split(",")
       .filter((x) => /^[A-Za-z0-9_-]{8,64}$/.test(x))
       .slice(0, 20);
-    return Response.json({ member: false, rsvps: [], live: ids.length ? await liveRsvps(ids).catch(() => ids) : [] });
+    return Response.json({ member: false, rsvps: [], live: ids.length ? await liveRsvps(ids).catch(() => ids) : [], paid });
   }
-  return Response.json({ member: true, rsvps: await myRsvps(m.email).catch(() => []) });
+  return Response.json({ member: true, rsvps: await myRsvps(m.email).catch(() => []), paid });
 }
 
 export async function POST(request: Request) {
