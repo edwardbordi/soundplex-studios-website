@@ -17,7 +17,7 @@ function confirmTicket(checkout: string, setMsg: (m: Msg) => void) {
     .then((r) => r.json())
     .then((j: { paid?: boolean; key?: string | null; slug?: string | null; email?: string | null }) => {
       if (!j.paid || !j.key) return setMsg({ ok: false, text: NOT_YET });
-      markPaid(j.key);
+      markPaid(j.key, checkout);
       // The production's page, from what was bought (Ed, 2026-12-23): the link to send friends,
       // and a way back to buy one more. A members-only production has no public page.
       const onPage = document.querySelector("h1")?.textContent?.trim();

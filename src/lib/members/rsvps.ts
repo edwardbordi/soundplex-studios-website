@@ -22,7 +22,8 @@ const KEEP_AFTER_END_MS = 24 * 60 * 60 * 1000;
 
 /** appt: the HighLevel appointment a visitor booked from this browser (so it can be re-checked). */
 /** paid: a ticket bought with Stripe from this browser (kept: the booking reaches HighLevel a moment later). */
-type Rsvp = { id: string; end?: number; party?: number; real?: boolean; appt?: string; paid?: boolean };
+/** checkouts / paidAt: which Stripe purchases made it, and when, so it can be re-checked (Ed, 2026-12-27). */
+type Rsvp = { id: string; end?: number; party?: number; real?: boolean; appt?: string; paid?: boolean; checkouts?: string[]; paidAt?: number };
 type Rsvpable = { id: string; end: Date; rsvp?: { key: string; admission: string; going?: number } };
 
 let cache: Rsvp[] | null = null;
@@ -48,7 +49,16 @@ function read(): Rsvp[] {
       typeof x === "string"
         ? { id: x, end: endFromId(x) }
         : x && typeof x.id === "string"
-          ? { id: x.id, end: typeof x.end === "number" ? x.end : undefined, party: typeof x.party === "number" ? x.party : undefined, real: x.real === true, appt: typeof x.appt === "string" ? x.appt : undefined, paid: x.paid === true }
+          ? {
+              id: x.id,
+              end: typeof x.end === "number" ? x.end : undefined,
+              party: typeof x.party === "number" ? x.party : undefined,
+              real: x.real === true,
+              appt: typeof x.appt === "string" ? x.appt : undefined,
+              paid: x.paid === true,
+              checkouts: Array.isArray(x.checkouts) ? x.checkouts.filter((c: unknown): c is string => typeof c === "string") : undefined,
+              paidAt: typeof x.paidAt === "number" ? x.paidAt : undefined,
+            }
           : null,
     )
     .filter((x): x is Rsvp => x !== null)
@@ -115,20 +125,30 @@ let loaded: Promise<void> | null = null;
 export function loadServerRsvps(): Promise<void> {
   const mine = read().filter((x) => x.id.includes("@"));
   const check = mine.map((x) => x.appt).filter((x): x is string => Boolean(x));
-  loaded ??= fetch(`/api/rsvp${check.length ? `?check=${check.join(",")}` : ""}`, { cache: "no-store" })
+  const paidIds = mine.flatMap((x) => (x.paid ? x.checkouts ?? [] : []));
+  const q = new URLSearchParams();
+  if (check.length) q.set("check", check.join(","));
+  if (paidIds.length) q.set("paid", paidIds.join(","));
+  loaded ??= fetch(`/api/rsvp${q.size ? `?${q.toString()}` : ""}`, { cache: "no-store" })
     .then((r) => r.json())
-    .then((j: { member?: boolean; rsvps?: { key: string; party: number }[]; live?: string[] }) => {
+    .then((j: { member?: boolean; rsvps?: { key: string; party: number }[]; live?: string[]; paid?: string[] }) => {
       const samples = read().filter((x) => !x.id.includes("@"));
+      // A ticket bought here stays marked while any of its purchases is still booked in HighLevel,
+      // or for 10 minutes after paying (the booking lands a moment later). Cancelled in HighLevel or
+      // refunded in Stripe: the mark goes (Ed, 2026-12-27). One kept before purchases were recorded
+      // can't be checked, so it goes too.
+      const livePaid = new Set(j.paid ?? []);
+      const paidStillOn = (x: Rsvp) => (x.checkouts ?? []).some((c) => livePaid.has(c)) || (x.paidAt !== undefined && Date.now() - x.paidAt < 10 * 60_000);
       if (j.member) {
         const server = (j.rsvps ?? []).map((r): Rsvp => ({ id: r.key, end: endFromId(r.key), party: r.party, real: true }));
         // The server is the record for real sessions; samples stay as they were, and so does a
         // ticket just paid for whose booking hasn't reached HighLevel yet.
-        const paid = read().filter((x) => x.paid && !server.some((s) => s.id === x.id));
+        const paid = read().filter((x) => x.paid && paidStillOn(x) && !server.some((s) => s.id === x.id));
         write([...samples, ...server, ...paid]);
         return;
       }
       const live = new Set(j.live ?? []);
-      const kept = read().filter((x) => !x.id.includes("@") || x.paid || (x.appt && live.has(x.appt)));
+      const kept = read().filter((x) => !x.id.includes("@") || (x.paid ? paidStillOn(x) : Boolean(x.appt && live.has(x.appt))));
       if (kept.length !== read().length) write(kept);
     })
     .catch(() => {});
@@ -136,10 +156,12 @@ export function loadServerRsvps(): Promise<void> {
 }
 
 /** A ticket paid for with Stripe (the page they came back to says so): "You have a ticket" from now on. */
-export function markPaid(key: string) {
+export function markPaid(key: string, checkout?: string) {
   const cur = read();
-  if (cur.some((x) => x.id === key && x.paid)) return;
-  write([...cur.filter((x) => x.id !== key), { id: key, end: endFromId(key), party: 1, real: true, paid: true }]);
+  const had = cur.find((x) => x.id === key && x.paid);
+  if (had && (!checkout || had.checkouts?.includes(checkout))) return;
+  const checkouts = [...(had?.checkouts ?? []), ...(checkout ? [checkout] : [])];
+  write([...cur.filter((x) => x.id !== key), { id: key, end: endFromId(key), party: 1, real: true, paid: true, checkouts, paidAt: Date.now() }]);
 }
 
 /** Is this one a paid ticket (so "Can't make it" means a refund, not a tap)? */

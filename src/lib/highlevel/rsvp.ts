@@ -401,4 +401,21 @@ export async function liveRsvps(ids: string[]): Promise<string[]> {
   return out;
 }
 
+/**
+ * Is this person still booked for this session (a live appointment on the room's RSVPs calendar)?
+ * For tickets bought from a browser (Ed, 2026-12-27): a booking cancelled or refunded in HighLevel
+ * or Stripe stops showing "You have a ticket". Null when it can't be checked (don't take it away).
+ */
+export async function stillBooked(key: string, email: string): Promise<boolean | null> {
+  const cfg = askHighLevel();
+  const [room, ms] = key.split("@");
+  const calendarId = rsvpCalendars()[room];
+  if (!cfg || !calendarId || !email || !Number(ms)) return null;
+  const contactId = await contactIdByEmail(email);
+  if (!contactId) return false;
+  const s = await session(calendarId, cfg.locationId, Number(ms));
+  if (!s) return null;
+  return s.appts.some((a) => a.contactId === contactId);
+}
+
 export { RSVP_TAG };
