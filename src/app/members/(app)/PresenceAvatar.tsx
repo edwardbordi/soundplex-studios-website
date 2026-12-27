@@ -15,7 +15,7 @@ import { useRingColor } from "../LevelBadges";
 // the green show through the ring). The page background matches the account menu's #050505.
 export default function PresenceAvatar({ id, photo, name, size, bg = "var(--mx-panel-solid)" }: { id: string; photo: string | null | undefined; name: string; size: number; bg?: string }) {
   const at = usePresence().get(id);
-  // The ring takes their top membership level's color (Ed, 2026-12-27); gold without one.
+  // The ring takes the member's level color (Ed, 2026-12-27); gold without one.
   const ring = useRingColor(id);
   const room = at ? (ROOMS.find((r) => r.id === at.room)?.name ?? "the Plex") : "";
   const label = at ? (at.kind === "here" ? `At the Plex, in ${room}` : `On the way to ${room}`) : undefined;

@@ -241,7 +241,7 @@ Each card has message, call, email and website buttons, as the member allows. **
 
 ## Membership badges
 
-The small colored badge next to a member's name shows their membership level, like Founding member or Plex Collective. Tap it on a card or profile to see the level's name. George sets each member's level, so you can't change your own.
+The small mark after a member's name on their card and profile shows their membership level, like Founding member or Plex Collective. Tap it to see the level's name. Elsewhere in the app, the color of the ring around a member's photo shows their level too. George sets each member's level, so you can't change your own.
 `,
   },
   {

@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { membersBrowser } from "../../lib/members/browser";
-import { colorOf, sinceLabel, type LevelBadge, type LevelIcon } from "../../lib/members/levels";
+import { colorOf, type LevelBadge, type LevelIcon } from "../../lib/members/levels";
 
 /**
- * Member level badges (Ed, 2026-12-27): a small colored square after a member's name, everywhere.
- * The level's full name shows only when someone taps the badge (where it's tappable: cards,
- * profiles, a conversation's header), in a small popover. The photo ring takes the top level's color.
+ * Member level badges (Ed, 2026-12-27). The quiet look: a small medallion (the level's mark in a
+ * hairline circle, in its color) right after the name, only on member cards and the full profile. Tapping it shows
+ * the level's name and since when. Not in lists, messages or Who's here: there, the ring around
+ * the member's photo carries the level's color instead.
  * One shared copy of every level and who holds it per tab, read from the members database
  * (only names, colors and icons; fees never leave the server). Refreshed every 5 minutes.
  */
@@ -64,24 +65,28 @@ export function useMemberLevels(memberId: string) {
   return useLevels().byMember.get(memberId) ?? [];
 }
 
-/** The color of a member's top level, for their photo ring; gold when they have none. */
+
+/**
+ * The color of a member's level, for the ring around their photo everywhere (Ed, 2026-12-27: a
+ * quiet color code without the mark on every screen); gold when they have none.
+ */
 export function useRingColor(memberId: string): string {
   const top = useMemberLevels(memberId)[0];
   return top ? colorOf(top.level.color).fill : "#d4a030";
 }
 
-export function LevelGlyph({ icon, size = 12 }: { icon: LevelIcon | string; size?: number }) {
-  const p = { fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+export function LevelGlyph({ icon, size = 12, thin = false }: { icon: LevelIcon | string; size?: number; thin?: boolean }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: thin ? 1.8 : 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
       {icon === "crown" ? (
         <path {...p} d="M3 7l4.5 4L12 5l4.5 6L21 7l-2 11H5z" />
       ) : icon === "users" ? (
         <g {...p}>
-          <circle cx="9" cy="8" r="3" />
-          <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
-          <circle cx="17" cy="9" r="2.5" />
-          <path d="M16 14.2c2.9.4 5 2.7 5 5.8" />
+          <circle cx="9" cy="8.5" r="3" />
+          <path d="M3.5 18.5c0-3 2.5-5.5 5.5-5.5s5.5 2.5 5.5 5.5" />
+          <circle cx="16.5" cy="9.5" r="2.5" />
+          <path d="M16.2 14c2.5.3 4.3 2.3 4.3 4.5" />
         </g>
       ) : icon === "link" ? (
         <g {...p}>
@@ -136,9 +141,14 @@ export function LevelIcons({ memberId, size = 16, className = "", tappable = fal
   }, [open]);
   if (!mine.length) return null;
   const names = mine.map((x) => x.level.name).join(", ");
+  // The medallion (Ed, 2026-12-27, option 2): the mark inside a hairline circle, in the level's color.
   const squares = mine.map(({ level }) => (
-    <span key={level.id} className="inline-grid place-items-center rounded-[4px] text-[#0b0b0b]" style={{ width: size, height: size, background: colorOf(level.color).fill }}>
-      <LevelGlyph icon={level.icon} size={Math.round(size * 0.68)} />
+    <span
+      key={level.id}
+      className="inline-grid shrink-0 place-items-center rounded-full border"
+      style={{ width: Math.round(size * 1.35), height: Math.round(size * 1.35), borderColor: colorOf(level.color).fill, color: colorOf(level.color).fill }}
+    >
+      <LevelGlyph icon={level.icon} size={Math.round(size * 0.74)} />
     </span>
   ));
   if (!tappable) {
@@ -150,46 +160,19 @@ export function LevelIcons({ memberId, size = 16, className = "", tappable = fal
   }
   return (
     <span ref={wrap} className={`relative inline-flex shrink-0 align-middle ${className}`}>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`Membership: ${names}`} title={names} className="inline-flex items-center gap-1 rounded-[5px] p-0.5 -m-0.5 hover:bg-white/10">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`Membership: ${names}`} title={names} className="inline-flex items-center gap-1 rounded-[4px] p-0.5 -m-0.5 opacity-90 hover:opacity-100">
         {squares}
       </button>
       {open && (
-        <span role="dialog" aria-label="Membership levels" className="absolute left-0 top-full z-30 mt-2 flex w-max max-w-[80vw] flex-col gap-1.5 rounded-[8px] border border-white/12 bg-[#141414] p-2.5 text-left normal-case tracking-normal">
+        <span role="dialog" aria-label="Membership levels" className="absolute left-0 top-full z-30 mt-2 flex w-max max-w-[80vw] flex-col gap-1 rounded-[6px] border border-white/12 bg-[#141414] px-3 py-2 text-left font-normal normal-case tracking-normal">
           {mine.map(({ level, since }) => (
-            <LevelPill key={level.id} level={level} since={since} />
+            <span key={level.id} className="whitespace-nowrap text-[13px]" style={{ color: colorOf(level.color).text }}>
+              {level.name}
+              {since ? <span className="text-white/55"> · since {since.slice(0, 4)}</span> : null}
+            </span>
           ))}
         </span>
       )}
-    </span>
-  );
-}
-
-/** A level as a pill: icon dot + name (+ "since Dec 2026" for a permanent level). */
-export function LevelPill({ level, since }: { level: Pick<LevelBadge, "name" | "color" | "icon"> & { renewal?: string }; since?: string }) {
-  const c = colorOf(level.color);
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded-full border py-[3px] pl-[4px] pr-[10px] text-[12px] font-medium tracking-[0.03em]"
-      style={{ borderColor: c.fill, color: c.text, background: `color-mix(in srgb, ${c.fill} 14%, transparent)` }}
-    >
-      <span className="inline-grid h-[18px] w-[18px] place-items-center rounded-full text-[#0b0b0b]" style={{ background: c.fill }}>
-        <LevelGlyph icon={level.icon} size={12} />
-      </span>
-      {level.name}
-      {since && level.renewal === "permanent" ? ` since ${sinceLabel(since)}` : ""}
-    </span>
-  );
-}
-
-/** Every level a member holds, as pills (profiles and cards). */
-export function LevelPills({ memberId, className = "" }: { memberId: string; className?: string }) {
-  const mine = useMemberLevels(memberId);
-  if (!mine.length) return null;
-  return (
-    <span className={`flex flex-wrap gap-1.5 ${className}`} aria-label="Membership levels">
-      {mine.map(({ level, since }) => (
-        <LevelPill key={level.id} level={level} since={since} />
-      ))}
     </span>
   );
 }

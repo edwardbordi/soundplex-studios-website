@@ -7,6 +7,7 @@ import { isWebsite, parseSocial, socialHref, socialLabel } from "../../../../../
 import { EYEBROW, PANEL } from "../../shared";
 import ProfileActions from "./ProfileActions";
 import ProfileAsks from "./ProfileAsks";
+import ProfilePhoto from "./ProfilePhoto";
 import { LevelIcons } from "../../../LevelBadges";
 
 /**
@@ -67,16 +68,11 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
       </Link>
 
       <header className="mt-4 flex flex-wrap items-center gap-5">
-        {photo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo} alt="" className="h-24 w-24 shrink-0 rounded-full border-2 border-[#d4a030] object-cover" />
-        ) : (
-          <span className="grid h-24 w-24 shrink-0 place-items-center rounded-full border-2 border-[#d4a030] bg-(--mx-raised) text-[28px] font-medium text-(--mx-muted)">{initials.toUpperCase()}</span>
-        )}
+        <ProfilePhoto id={id} photo={photo || null} initials={initials.toUpperCase()} />
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-2.5 font-[family-name:var(--font-poppins)] text-[28px] font-medium leading-tight tracking-tight sm:text-[32px]">
             {name}
-            <LevelIcons memberId={id} size={20} tappable />
+            <LevelIcons memberId={id} size={19} tappable />
           </h1>
           {role && <p className="mt-1 text-[15.5px] text-(--mx-gold-text)">{role}</p>}
           {str(r.bio) && <p className="mt-2 text-[15px] text-(--mx-muted)">{str(r.bio)}</p>}
