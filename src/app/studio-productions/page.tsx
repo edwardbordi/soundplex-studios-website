@@ -10,7 +10,7 @@ import { buildPageMetadata, breadcrumbJsonLd } from "../../lib/seo";
 import { SHOW_SAMPLE_EVENTS, SITE_NAME } from "../../lib/site-config";
 import { getCalendarItems, getPublicEvents, getUpcomingAndPast } from "../../lib/events/public";
 import { getAllRooms } from "../../lib/rooms/rooms";
-import { eventJsonLd } from "./event-jsonld";
+import { eventJsonLds } from "./event-jsonld";
 
 /**
  * /studio-productions — Studio Productions (SITE-STRUCTURE-BRIEF §11). The page is the Realiiz
@@ -129,7 +129,7 @@ export default async function StudioProductionsPage() {
         )}
       </main>
       <Footer />
-      {upcomingFm.map((fm) => <JsonLd key={fm.slug} data={eventJsonLd(fm)} />)}
+      {upcomingFm.flatMap((fm) => eventJsonLds(fm, items.filter((i) => Date.parse(i.endISO) > now.getTime())).map((d, i) => <JsonLd key={`${fm.slug}-${i}`} data={d} />))}
       <TicketReturn />
       <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Studio Productions", path: "/studio-productions" }])} />
     </>
