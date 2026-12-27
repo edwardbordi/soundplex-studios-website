@@ -3,6 +3,7 @@
 import { usePresence } from "../../../lib/members/presence";
 import { ROOMS } from "../../../lib/venue/data";
 import { Avatar } from "./MemberShell";
+import { useRingColor } from "../LevelBadges";
 
 /**
  * A member's avatar with the same gold ring as the account menu (top right), plus a dot when
@@ -14,12 +15,14 @@ import { Avatar } from "./MemberShell";
 // the green show through the ring). The page background matches the account menu's #050505.
 export default function PresenceAvatar({ id, photo, name, size, bg = "var(--mx-panel-solid)" }: { id: string; photo: string | null | undefined; name: string; size: number; bg?: string }) {
   const at = usePresence().get(id);
+  // The ring takes their top membership level's color (Ed, 2026-12-27); gold without one.
+  const ring = useRingColor(id);
   const room = at ? (ROOMS.find((r) => r.id === at.room)?.name ?? "the Plex") : "";
   const label = at ? (at.kind === "here" ? `At the Plex, in ${room}` : `On the way to ${room}`) : undefined;
   return (
     // Exactly the account menu's look at every size (Ed, 2026-10-30): a 2px gold border, then a
     // 2px gap (the background showing through) before the photo.
-    <span className="relative inline-flex shrink-0 rounded-full border-2 border-[#d4a030] p-[2px]" title={label}>
+    <span className="relative inline-flex shrink-0 rounded-full border-2 p-[2px]" style={{ borderColor: ring }} title={label}>
       <Avatar photo={photo ?? ""} name={name} size={size} />
       {at && (
         <span

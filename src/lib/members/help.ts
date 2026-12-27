@@ -238,6 +238,10 @@ Each card has message, call, email and website buttons, as the member allows. **
 - What they offer and what they’re looking for
 - Their open asks, under **Looking for right now**
 - Their referral terms, and a button to send them a referral
+
+## Membership badges
+
+The small colored badge next to a member's name shows their membership level, like Founding member or Plex Collective. Tap it on a card or profile to see the level's name. George sets each member's level, so you can't change your own.
 `,
   },
   {

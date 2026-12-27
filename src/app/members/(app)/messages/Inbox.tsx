@@ -23,6 +23,7 @@ import {
 } from "../../../../lib/members/messages";
 import { Ico } from "../MemberShell";
 import PresenceAvatar from "../PresenceAvatar";
+import { LevelIcons } from "../../LevelBadges";
 import { PANEL, useNow } from "../shared";
 
 /**
@@ -197,6 +198,7 @@ function List({ meId, activeId, showToggle }: { meId: string; activeId: string |
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
                         <span className={`truncate text-[15px] ${unread ? "font-semibold text-(--mx-text)" : "font-medium"}`}>{fullName(c)}</span>
+                        <LevelIcons memberId={c.other_id} size={14} className="self-center" />
                         <span className="ml-auto shrink-0 text-[12px] text-(--mx-faint)">{now ? ago(c.last_at, now) : ""}</span>
                       </span>
                       <span className="mt-0.5 flex items-center gap-2">
@@ -364,7 +366,7 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
         </Link>
         <PresenceAvatar id={other.id} photo={other.photo_url} name={other.first_name} size={38} />
         <span className="min-w-0">
-          <span className="block truncate text-[15.5px] font-medium">{name}</span>
+          <span className="flex items-center gap-1.5 text-[15.5px] font-medium"><span className="truncate">{name}</span><LevelIcons memberId={other.id} size={14} tappable /></span>
           {other.role && <span className="block truncate text-[12.5px] text-(--mx-gold-text)">{other.role}</span>}
         </span>
         <span className="ml-auto hidden items-center gap-1.5 text-[12px] text-(--mx-faint) xl:flex">

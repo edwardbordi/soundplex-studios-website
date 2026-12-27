@@ -4,7 +4,7 @@
  * line before the header ("Export_Contacts_All_…"), quoted fields, a BOM, Windows line endings,
  * and phones with a leading 1. Columns are found by their header words, in any order.
  */
-export type ParsedMember = { first_name: string; last_name: string; email: string; phone: string; business: string };
+export type ParsedMember = { first_name: string; last_name: string; email: string; phone: string; business: string; levels: string };
 export type ParseResult = { rows: ParsedMember[]; missing: string[] };
 
 /** Split CSV text into rows of cells (handles "quoted, fields" and "" escapes). */
@@ -48,6 +48,8 @@ const FIND: Record<keyof ParsedMember, (h: string) => boolean> = {
   email: (h) => h === "email" || h === "emailaddress",
   phone: (h) => h === "phone" || h === "phonenumber" || h === "mobile" || h === "cell" || h === "mobilephone",
   business: (h) => h === "businessname" || h === "business" || h === "company" || h === "companyname" || h === "organization",
+  // Member levels (Ed, 2026-12-27): "Founding member; Plex Collective" in one cell.
+  levels: (h) => ["level", "levels", "memberlevel", "memberlevels", "membershiplevel", "membershiplevels", "membership", "membershiptype", "membertype", "tier"].includes(h),
 };
 
 export function parseMemberCsv(text: string): ParseResult {
@@ -73,7 +75,7 @@ export function parseMemberCsv(text: string): ParseResult {
       first = a ?? "";
       last = b.join(" ");
     }
-    return { first_name: first, last_name: last, email: get(r, col.email).toLowerCase(), phone: get(r, col.phone), business: get(r, col.business) };
+    return { first_name: first, last_name: last, email: get(r, col.email).toLowerCase(), phone: get(r, col.phone), business: get(r, col.business), levels: get(r, col.levels) };
   });
   return { rows: parsed.filter((p) => p.email || p.first_name), missing: [] };
 }

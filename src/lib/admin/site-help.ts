@@ -200,6 +200,50 @@ Productions whose Studio status starts with **HighLevel** (Kind Kamera, Gourmet 
 `,
   },
   {
+    id: "soundplex-member-levels",
+    section: "start",
+    title: "SoundPlex: member levels and badges",
+    summary: "Set up levels like Founding member and Plex Collective, set their fees, and give each member a level.",
+    keywords: ["level", "levels", "badge", "founding", "collective", "referral member", "tier", "membership type", "fee", "rate", "discount", "member since", "backdate", "upgrade"],
+    body: `
+Each member has one membership level, like **Founding member**, **Plex Collective** or **Referral member**. The levels are ranked: a higher level gets everything the levels below it get, plus more, and its fees are the ones that apply. You set up the levels and give each member theirs. Members can't change their own.
+
+## What members see
+
+- A small colored badge right after the member's name: in the directory, on member cards and profiles, in messages and in Who's here.
+- Tapping the badge on a card or profile shows the level's name. For a permanent level it adds the date, like "Founding member since Mar 2019".
+- The ring around the member's photo takes their level's color.
+- Members never see fees, and badges don't show on the public website.
+
+## Set up your levels
+
+Go to **Members**, then the **Levels** tab. It starts with Founding member, Plex Collective and Referral member.
+
+- **Add level** creates a new one. Give it a name, a badge color and icon, and how it renews: permanent, monthly or yearly.
+- Fill in its fees: the membership fee, the percent off room bookings (taken off each room's own rate), the percent off tickets, and any other notes. Leave a box empty when it doesn't apply.
+- Use the arrows to put the levels in order, highest at the top. The order is the ranking.
+- To change a level, open its **⋯** menu and choose **Edit**. Renaming a level updates everyone who has it.
+- To remove a level, first move its members to another level. A level can't be removed while members still have it.
+
+Fees are saved with each level for now. Charging them automatically at checkout and booking comes next.
+
+## Give a member their level
+
+On the **Members** tab, the **Level** column shows each member's level, the year they've had it since, and when it renews.
+
+- **One member:** open their **⋯** menu and choose **Change level**, pick a level (or **No level**) and press **Save level**. Upgrading or downgrading is just picking another one.
+- **Renewal date:** for a monthly or yearly level, set the date it renews. Leave it empty and it keeps the current date, or starts a month or a year from today.
+- **Member since:** set this to backdate someone who was a member before the site. It's the date members see on the badge. It can't be in the future.
+- **Several at once:** tick the members on the left, pick a level in the bar that appears, then press **Give level** or **Take it off**. Giving a level replaces the one each of them had.
+- **New members:** pick their level on the **Invite member** form. An imported list can carry a **Level** column too, like "Founding member". The level is given when the person is invited. If a row names more than one, the highest is used.
+- **Finding members:** the **All levels** menu above the list shows just the members with one level, or those with **No level**.
+
+## HighLevel
+
+Each member's HighLevel contact gets a tag for their level, like **member-level-founding-member**, so you can build workflows on it, such as a welcome text for new Founding members. The tag changes when their level changes and comes off when you take the level away.
+`,
+  },
+  {
     id: "soundplex-referrals",
     section: "start",
     title: "SoundPlex: member referrals and the Referrals report",

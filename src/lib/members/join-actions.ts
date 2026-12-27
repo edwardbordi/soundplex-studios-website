@@ -3,6 +3,7 @@
 import { membersAdmin, membersAdminConfigured } from "./server";
 import { AUTH_LANDING } from "./env";
 import { origin, sendInvite } from "./invite-core";
+import { addRosterLevels } from "./level-assign";
 
 /**
  * The invite link's button (Ed, 2026-12-21). Anyone holding a valid, unexpired link from George
@@ -39,6 +40,7 @@ export async function claimInvite(token: string): Promise<{ ok: true; url: strin
     }
     memberId = made.memberId;
     await admin.from("member_roster").update({ invited_at: new Date().toISOString(), member_id: memberId, last_error: null }).eq("id", r.id);
+    await addRosterLevels(r.id as string, memberId);
   }
 
   // Already chose a password: the link has done its job, so just send them to sign in.

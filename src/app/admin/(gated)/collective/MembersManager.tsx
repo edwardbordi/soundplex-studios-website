@@ -1,12 +1,17 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { Fragment, useCallback, useState, useTransition } from "react";
 import { Button, Card, EmptyState, PageHeader, StatusPill } from "@realiizlabs/admin/shell";
 import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
 import RosterPanel from "./RosterPanel";
 import RowMenu from "./RowMenu";
 import CollectiveTabs from "./CollectiveTabs";
 import { profileProgress } from "@/lib/members/profile";
+import { bulkLevel, setMemberLevel } from "@/lib/members/level-actions";
+import type { Level, LevelAssignment } from "@/lib/members/levels";
+import Check from "./Check";
+import Dropdown from "./Dropdown";
+import LevelChip from "./LevelChip";
 import { formatPhone } from "@/lib/phone";
 
 type MemberRow = AdminMember;
@@ -20,7 +25,7 @@ type Filter = "all" | "active" | "paused" | "waiting";
 const fullName = (m: MemberRow) => [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email;
 /** "Dec 22", with the year only when it isn't this year: keeps the Invited column narrow. */
 const fmtDate = (iso: string) => {
-  const d = new Date(iso);
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00` : iso);
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
 };
 
@@ -30,6 +35,8 @@ export default function MembersManager({
   loadError,
   roster = [],
   rosterError = null,
+  levels = [],
+  assignments = [],
   tabs = false,
 }: {
   initial: MemberRow[];
@@ -37,6 +44,9 @@ export default function MembersManager({
   loadError: string | null;
   roster?: RosterRow[];
   rosterError?: string | null;
+  /** Member levels (Ed, 2026-12-27): George's levels, and who holds which. */
+  levels?: Level[];
+  assignments?: LevelAssignment[];
   /** Members · Wall order · Referrals, under the page header (Ed, 2026-12-25), given this tab's buttons. */
   tabs?: boolean;
 }) {
@@ -49,6 +59,20 @@ export default function MembersManager({
   const onCount = useCallback((n: number) => setWaiting(n), []);
   const [inviting, setInviting] = useState(false);
   const [importing, setImporting] = useState(false);
+  // ── Member levels (Ed, 2026-12-27) ──
+  const [assigns, setAssigns] = useState(assignments);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkPick, setBulkPick] = useState<string>(levels[0]?.id ?? "");
+  const [levelFilter, setLevelFilter] = useState<string>("all");
+  const [inviteLevel, setInviteLevel] = useState<string>("");
+  /** The member whose level is open for editing: the chosen level ("" = none) and its renewal date. */
+  const [editing, setEditing] = useState<{ id: string; level: string; date: string; since: string } | null>(null);
+  const levelById = new Map(levels.map((l) => [l.id, l]));
+  const levelsOf = (id: string) =>
+    assigns
+      .filter((a) => a.member_id === id && levelById.has(a.level_id))
+      .map((a) => ({ a, l: levelById.get(a.level_id) as Level }))
+      .sort((x, y) => x.l.position - y.l.position);
 
   if (!configured) {
     return (
@@ -69,6 +93,7 @@ export default function MembersManager({
   const needle = q.trim().toLowerCase();
   const shown = members
     .filter((m) => filter === "all" || m.status === filter)
+    .filter((m) => levelFilter === "all" || (levelFilter === "none" ? levelsOf(m.id).length === 0 : assigns.some((a) => a.member_id === m.id && a.level_id === levelFilter)))
     .filter((m) => !needle || `${m.first_name} ${m.last_name} ${m.email} ${m.role} ${m.business ?? ""}`.toLowerCase().includes(needle));
   const count = (s: "active" | "paused") => members.filter((m) => m.status === s).length;
 
@@ -108,6 +133,41 @@ export default function MembersManager({
     start(async () => {
       const res = kind === "invite" ? await resendInvite(m.id) : await sendPasswordReset(m.id);
       setMsg(res.ok ? { ok: true, text: res.message ?? "Sent." } : { ok: false, text: res.error });
+    });
+  };
+
+  // A member's ONE level (levels are a ladder: a higher one includes everything below), edited
+  // in place under their row.
+  const openLevels = (m: MemberRow) => {
+    const cur = levelsOf(m.id)[0];
+    setEditing({ id: m.id, level: cur?.l.id ?? "", date: cur && cur.l.renewal !== "permanent" ? (cur.a.renews_on ?? "") : "", since: cur?.a.since?.slice(0, 10) ?? "" });
+  };
+  const saveLevels = (m: MemberRow) => {
+    if (!editing) return;
+    start(async () => {
+      const res = await setMemberLevel(m.id, editing.level || null, editing.date || null, editing.since || null);
+      if (!res.ok) return setMsg({ ok: false, text: res.error });
+      window.location.reload(); // renewal dates are worked out on the server
+    });
+  };
+  // Levels: the ticked members, all at once.
+  const bulk = (action: "add" | "remove") => {
+    const lv = levelById.get(bulkPick);
+    if (!lv) return;
+    const ids = [...picked];
+    start(async () => {
+      const res = await bulkLevel(ids, lv.id, action);
+      if (!res.ok) return setMsg({ ok: false, text: res.error });
+      setAssigns((list) =>
+        action === "remove"
+          ? list.filter((a) => !(a.level_id === lv.id && ids.includes(a.member_id)))
+          : [
+              ...list.filter((a) => !ids.includes(a.member_id) || a.level_id === lv.id),
+              ...ids.filter((id) => !list.some((a) => a.member_id === id && a.level_id === lv.id)).map((id) => ({ member_id: id, level_id: lv.id, since: new Date().toISOString().slice(0, 10) })),
+            ],
+      );
+      setPicked(new Set());
+      setMsg({ ok: true, text: res.message ?? "Done." });
     });
   };
 
@@ -194,6 +254,13 @@ export default function MembersManager({
                 <input id="inv-business" name="business" maxLength={120} className="acct-input" />
               </div>
             </div>
+            {levels.length > 0 && (
+              <div className="acct-field mt-4">
+                <span className="acct-label">Membership level</span>
+                <Dropdown label="Membership level" value={inviteLevel} onChange={setInviteLevel} options={[{ value: "", label: "No level" }, ...levels.map((l) => ({ value: l.id, label: l.name }))]} />
+                {inviteLevel && <input type="hidden" name="level_ids" value={inviteLevel} />}
+              </div>
+            )}
             <div className="mt-4 flex items-center gap-3">
               <Button type="submit" variant="primary" disabled={pending}>
                 {pending ? "Sending…" : "Send invite"}
@@ -240,7 +307,27 @@ export default function MembersManager({
             </button>
           ))}
         </div>
+        {levels.length > 0 && filter !== "waiting" && (
+          <Dropdown
+            label="Level"
+            value={levelFilter}
+            onChange={setLevelFilter}
+            options={[{ value: "all", label: "All levels" }, ...levels.map((l) => ({ value: l.id, label: l.name })), { value: "none", label: "No level" }]}
+          />
+        )}
       </div>
+
+      {/* Tick members, then give them a level or take one off (Ed, 2026-12-27). */}
+      {filter !== "waiting" && picked.size > 0 && levels.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[8px] border px-4 py-2.5 text-sm" style={{ borderColor: "var(--border)", background: "var(--surface-1)" }}>
+          <span style={{ color: "var(--text-primary)" }}>{picked.size} selected</span>
+          <Dropdown label="Level" value={bulkPick} onChange={setBulkPick} options={levels.map((l) => ({ value: l.id, label: l.name }))} />
+          <Button size="sm" variant="primary" disabled={pending} onClick={() => bulk("add")}>Give level</Button>
+          <Button size="sm" variant="secondary" disabled={pending} onClick={() => bulk("remove")}>Take it off</Button>
+          <span className="text-[12px]" style={{ color: "var(--text-muted)" }}>Giving a level replaces the one they had.</span>
+          <button type="button" className="ml-auto text-[13px] underline" style={{ color: "var(--text-muted)" }} onClick={() => setPicked(new Set())}>Clear</button>
+        </div>
+      )}
 
       <RosterPanel
         importing={importing}
@@ -300,7 +387,17 @@ export default function MembersManager({
             <table className="rz-table">
               <thead>
                 <tr>
+                  {levels.length > 0 && (
+                    <th className="rz-fit">
+                      <Check
+                        checked={shown.length > 0 && shown.every((m) => picked.has(m.id))}
+                        onChange={() => setPicked((p) => (shown.every((m) => p.has(m.id)) ? new Set() : new Set(shown.map((m) => m.id))))}
+                        label="Select all shown"
+                      />
+                    </th>
+                  )}
                   <th>Member</th>
+                  {levels.length > 0 && <th>Level</th>}
                   <th className="rz-fit">Invited</th>
                   <th className="rz-fit">Status</th>
                   <th className="rz-fit">Public wall</th>
@@ -310,16 +407,42 @@ export default function MembersManager({
               <tbody>
                 {shown.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="rz-muted">Nobody matches that.</td>
+                    <td colSpan={levels.length > 0 ? 7 : 5} className="rz-muted">Nobody matches that.</td>
                   </tr>
                 ) : (
                   shown.map((m) => (
-                    <tr key={m.id}>
+                    <Fragment key={m.id}>
+                    <tr>
+                      {levels.length > 0 && (
+                        <td className="rz-fit">
+                          <Check
+                            checked={picked.has(m.id)}
+                            onChange={() => setPicked((p) => { const n = new Set(p); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })}
+                            label={`Select ${fullName(m)}`}
+                          />
+                        </td>
+                      )}
                       <td>
                         <span>{fullName(m)}</span>
                         {(m.role || m.business) && <span className="rz-muted"> · {[m.role, m.business].filter(Boolean).join(", ")}</span>}
                         <div className="rz-muted rz-slug">{m.email}</div>
                       </td>
+                      {levels.length > 0 && (
+                        <td>
+                          {levelsOf(m.id).length ? (
+                            <span className="flex flex-col gap-1">
+                              {levelsOf(m.id).map(({ a, l }) => (
+                                <span key={l.id} className="inline-flex items-center gap-2">
+                                  <LevelChip level={l} />
+                                  <span className="rz-muted whitespace-nowrap text-[11.5px]">since {a.since.slice(0, 4)}{a.renews_on ? ` · renews ${fmtDate(a.renews_on)}` : ""}</span>
+                                </span>
+                              ))}
+                            </span>
+                          ) : (
+                            <button type="button" className="text-[12.5px] underline" style={{ color: "var(--text-muted)" }} onClick={() => openLevels(m)}>Set level</button>
+                          )}
+                        </td>
+                      )}
                       <td className="rz-muted rz-fit" title={m.invited_by ? `Invited by ${m.invited_by}` : undefined}>
                         {fmtDate(m.created_at)}
                       </td>
@@ -356,6 +479,7 @@ export default function MembersManager({
                           label={`Actions for ${fullName(m)}`}
                           disabled={pending}
                           items={[
+                            ...(levels.length ? [{ label: "Change level", onClick: () => openLevels(m) }] : []),
                             ...(m.status === "active"
                               ? [m.pending
                                   ? { label: "Resend invite", onClick: () => email(m, "invite") }
@@ -367,6 +491,67 @@ export default function MembersManager({
                         />
                       </td>
                     </tr>
+                    {editing?.id === m.id && (
+                      <tr>
+                        <td colSpan={7} style={{ background: "var(--surface-2)" }}>
+                          <p className="mb-2 text-[12.5px]" style={{ color: "var(--text-secondary)" }}>Level for {fullName(m)} <span style={{ color: "var(--text-muted)" }}>(each level includes everything below it)</span></p>
+                          <div className="flex flex-col gap-2" role="radiogroup" aria-label={`Level for ${fullName(m)}`}>
+                            {[...levels.map((l) => ({ id: l.id, l })), { id: "", l: null as Level | null }].map(({ id, l }) => {
+                              const on = editing.level === id;
+                              return (
+                                <div key={id || "none"} className="flex flex-wrap items-center gap-3">
+                                  <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={on}
+                                    onClick={() => setEditing((e) => (e ? { ...e, level: id, date: "" } : e))}
+                                    className="inline-flex items-center gap-2"
+                                  >
+                                    <span className="grid h-[18px] w-[18px] place-items-center rounded-full border" style={{ borderColor: on ? "var(--signal)" : "var(--border)", background: "var(--surface-1)" }}>
+                                      {on && <span className="h-[9px] w-[9px] rounded-full" style={{ background: "var(--signal)" }} />}
+                                    </span>
+                                    {l ? <LevelChip level={l} /> : <span className="text-[12.5px]" style={{ color: "var(--text-secondary)" }}>No level</span>}
+                                  </button>
+                                  {on && l && l.renewal !== "permanent" && (
+                                    <label className="inline-flex items-center gap-2 text-[12.5px]" style={{ color: "var(--text-muted)" }}>
+                                      Renews on
+                                      <input
+                                        type="date"
+                                        className="acct-input"
+                                        style={{ height: 30, width: 160, padding: "0 8px" }}
+                                        value={editing.date}
+                                        onChange={(ev) => setEditing((e) => (e ? { ...e, date: ev.target.value } : e))}
+                                      />
+                                      {!editing.date && <span>(leave empty: keeps the current date, or a {l.renewal === "monthly" ? "month" : "year"} from today)</span>}
+                                    </label>
+                                  )}
+                                  {on && l && l.renewal === "permanent" && <span className="text-[12px]" style={{ color: "var(--text-muted)" }}>Permanent</span>}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          {editing.level && (
+                            <label className="mt-3 inline-flex flex-wrap items-center gap-2 text-[12.5px]" style={{ color: "var(--text-muted)" }}>
+                              Member since
+                              <input
+                                type="date"
+                                className="acct-input"
+                                style={{ height: 30, width: 160, padding: "0 8px" }}
+                                max={new Date().toISOString().slice(0, 10)}
+                                value={editing.since}
+                                onChange={(ev) => setEditing((e) => (e ? { ...e, since: ev.target.value } : e))}
+                              />
+                              <span>{editing.since ? "Shown as \u201cFounding member since\u201d on their badge." : "(leave empty for today)"}</span>
+                            </label>
+                          )}
+                          <div className="mt-3 flex gap-2">
+                            <Button size="sm" variant="primary" disabled={pending} onClick={() => saveLevels(m)}>{pending ? "Saving…" : "Save level"}</Button>
+                            <Button size="sm" variant="secondary" disabled={pending} onClick={() => setEditing(null)}>Cancel</Button>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))
                 )}
               </tbody>

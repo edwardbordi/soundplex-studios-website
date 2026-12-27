@@ -11,6 +11,7 @@ import { isWebsite, socialHref } from "../../../../lib/social";
 import ContactIcons from "../../ContactIcons";
 import MemberCard from "../../MemberCard";
 import PresenceAvatar from "../PresenceAvatar";
+import { LevelIcons, useLevels } from "../../LevelBadges";
 import FilterPanel, { ActiveFilters, filterCount, toggleIn, type FilterSel } from "../FilterPanel";
 import { Em, PANEL, PageHead } from "../shared";
 
@@ -75,6 +76,8 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
     }
   };
   const presence = usePresence();
+  const { levels, byMember } = useLevels();
+  const holds = (m: DirMember, levelId: string) => (byMember.get(m.id) ?? []).some((x) => x.level.id === levelId);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<{ id: string; text: string } | null>(null);
@@ -117,6 +120,7 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
     if (on("services").length && !on("services").some((k) => m.services.some((s) => s.toLowerCase() === k))) return false;
     if (on("where").length && !on("where").some((w) => (w === "here" ? at?.kind === "here" : w === "onway" ? at?.kind === "on_way" : at?.kind === "here" && at.room === w))) return false;
     if (on("msg").length && !m.can_message) return false;
+    if (on("level").length && !on("level").some((l) => holds(m, l))) return false;
     return true;
   };
 
@@ -134,6 +138,7 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
     ...(flt.roles ?? []).map((v) => ({ key: "roles", v, label: v })),
     ...(flt.services ?? []).map((v) => ({ key: "services", v, label: services.find((s) => s.k === v)?.label ?? v })),
     ...(flt.msg ?? []).map((v) => ({ key: "msg", v, label: "Open to messages" })),
+    ...(flt.level ?? []).map((v) => ({ key: "level", v, label: levels.find((l) => l.id === v)?.name ?? "Level" })),
   ];
 
   return (
@@ -189,6 +194,9 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
               onToggle={(k, v) => setFlt((f) => toggleIn(f, k, v))}
               onClear={() => setFlt({})}
               groups={[
+                ...(levels.length
+                  ? [{ key: "level", title: "Membership level", options: levels.map((l) => ({ v: l.id, label: l.name, n: countFor("level", (m) => holds(m, l.id)) })) }]
+                  : []),
                 {
                   key: "where",
                   title: "Where they are",
@@ -232,6 +240,7 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
                     <span className="min-w-0">
                       <span className="block truncate text-[15px] font-medium text-(--mx-text)">
                         {name}
+                        <LevelIcons memberId={m.id} className="ml-2" />
                         {me ? <span className="ml-2 text-[12px] text-(--mx-faint)">(you)</span> : null}
                       </span>
                       <span className="block truncate text-[13.5px] text-(--mx-gold-text)">{[m.role, m.business].filter(Boolean).join(" · ")}</span>

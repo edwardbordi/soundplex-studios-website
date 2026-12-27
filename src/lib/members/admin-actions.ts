@@ -6,6 +6,7 @@ import { membersAdmin, membersAdminConfigured } from "./server";
 import { AUTH_LANDING, type MemberRow } from "./env";
 import { formatPhone } from "../phone";
 import { inviteData, origin, sendInvite } from "./invite-core";
+import { addLevelsById, addRosterLevels } from "./level-assign";
 
 /**
  * Studio's Members screen (Ed, 2026-10-28). Invitation only: George (or his team) invites a member
@@ -100,6 +101,8 @@ export async function inviteMember(form: FormData): Promise<MembersResult> {
   if (!first) return { ok: false, error: "Add their first name." };
 
   const res = await sendInvite({ email, first, last, role, phone, business }, session.user.email ?? "Studio");
+  // Levels ticked on the invite form (Ed, 2026-12-27).
+  if (res.ok) await addLevelsById(res.memberId, form.getAll("level_ids").map(String).filter(Boolean));
   revalidatePath("/admin/collective");
   return res.ok ? { ok: true, message: res.message } : res;
 }
@@ -109,7 +112,7 @@ export async function inviteMember(form: FormData): Promise<MembersResult> {
 /** One person on the "not invited yet" list. */
 export type RosterRow = { id: string; email: string; first_name: string; last_name: string; phone: string | null; business: string; created_at: string; last_error: string | null; invite_expires_at?: string | null };
 /** One row from a CSV, as Studio's import sends it. */
-export type RosterInput = { first_name: string; last_name: string; email: string; phone: string; business: string };
+export type RosterInput = { first_name: string; last_name: string; email: string; phone: string; business: string; levels?: string };
 
 /** Everyone imported and not invited yet. `missing` = the roster migration hasn't run. */
 export async function listRoster(): Promise<{ ok: true; rows: RosterRow[] } | { ok: false; error: string }> {
@@ -151,6 +154,7 @@ export async function importRoster(rows: RosterInput[]): Promise<{ ok: true; add
       last_name: String(r.last_name ?? "").trim().slice(0, 60),
       phone: formatPhone(String(r.phone ?? "")) || null,
       business: String(r.business ?? "").trim().slice(0, 120),
+      levels: String(r.levels ?? "").trim().slice(0, 300),
     }))
     .filter((r) => EMAIL_RE.test(r.email) && r.first_name);
   const emails = [...new Set(clean.map((r) => r.email))];
@@ -175,9 +179,10 @@ export async function importRoster(rows: RosterInput[]): Promise<{ ok: true; add
     return true;
   });
   if (upserts.length) {
-    const { error } = await admin
-      .from("member_roster")
-      .upsert(upserts.map((r) => ({ ...r, imported_by: session.user.email ?? "Studio", last_error: null })), { onConflict: "email" });
+    const rowsOut = upserts.map((r) => ({ ...r, imported_by: session.user.email ?? "Studio", last_error: null }));
+    let { error } = await admin.from("member_roster").upsert(rowsOut, { onConflict: "email" });
+    // Before the member levels migration there's no levels column: import without it.
+    if (error && /levels/.test(error.message)) ({ error } = await admin.from("member_roster").upsert(rowsOut.map(({ levels: _l, ...r }) => (void _l, r)), { onConflict: "email" }));
     if (error) return { ok: false, error: error.message };
   }
   revalidatePath("/admin/collective");
@@ -203,6 +208,7 @@ export async function inviteFromRoster(id: string): Promise<MembersResult> {
     return res;
   }
   await admin.from("member_roster").update({ invited_at: new Date().toISOString(), member_id: res.memberId, last_error: null }).eq("id", id);
+  await addRosterLevels(id, res.memberId);
   return { ok: true, message: res.message };
 }
 
