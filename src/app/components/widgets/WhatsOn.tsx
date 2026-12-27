@@ -141,7 +141,9 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
   const [here, setHere] = useState<Here[]>([]);
   const [whoRoom, setWhoRoom] = useState("all"); // "In the building" filter
   useEffect(() => {
-    if (!member) return;
+    // The demo only (no members project): real members' comings and goings come from
+    // MemberPresenceFeed, and made-up ones must never reach a real member's feed.
+    if (!member || membersConfigured()) return;
     // Seed the building with members in rooms that have something on.
     const busy = ROOMS.map((r) => r.id);
     const seed: Here[] = MEMBERS.slice(0, 8).map((m, i) => ({ name: m.name, photo: m.photo, room: busy[(i * 3) % busy.length] }));
