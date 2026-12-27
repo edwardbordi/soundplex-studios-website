@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Button, Card, EmptyState, PageHeader, StatusPill } from "@realiizlabs/admin/shell";
-import { inviteByLink, inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
+import { inviteByLink, inviteMember, memberInviteLink, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
 import RosterPanel from "./RosterPanel";
 import RowMenu from "./RowMenu";
 import CollectiveTabs from "./CollectiveTabs";
@@ -79,6 +79,22 @@ export default function MembersManager({
   const inviteMode = useRef<InviteMode>("email");
   const [madeLink, setMadeLink] = useState<{ link: string; expires: string; name: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  // "Copy invite link" from a row (Ed, 2026-12-27): shown above the list, copied when the browser allows.
+  const [rowLink, setRowLink] = useState<{ link: string; expires: string; name: string; copied: boolean } | null>(null);
+  const copyRowLink = (m: MemberRow) =>
+    start(async () => {
+      const res = await memberInviteLink(m.id);
+      if (!res.ok) return setMsg({ ok: false, text: res.error });
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(res.link);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+      setMsg(null);
+      setRowLink({ ...res, copied: ok });
+    });
   const [importing, setImporting] = useState(false);
   // ── Member levels (Ed, 2026-12-27) ──
   const [assigns, setAssigns] = useState(assignments);
@@ -368,6 +384,35 @@ export default function MembersManager({
       )}
       {loadError && <p className="mb-4 text-sm text-red-600">Couldn’t load the list: {loadError}</p>}
 
+      {rowLink && (
+        <div className="mb-4 rounded-[8px] border p-4" style={{ borderColor: "var(--signal)", background: "var(--surface-1)" }} role="status">
+          <p className="text-sm" style={{ color: "var(--text-primary)" }}>
+            {rowLink.copied ? `${rowLink.name}'s invite link is copied.` : `${rowLink.name}'s invite link is ready.`} Text it to them or send it from your own email. It signs them straight in to set up their account.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <input readOnly value={rowLink.link} className="acct-input" style={{ flex: "1 1 320px", fontFamily: "var(--rz-font-mono)", fontSize: ".8rem" }} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(rowLink.link);
+                  setRowLink((r) => (r ? { ...r, copied: true } : r));
+                } catch {
+                  /* select the box and copy by hand */
+                }
+              }}
+            >
+              {rowLink.copied ? "Copied" : "Copy link"}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setRowLink(null)}>Close</Button>
+          </div>
+          <p className="mt-2 text-[12.5px]" style={{ color: "var(--text-muted)" }}>
+            It works for that one person until {new Date(rowLink.expires).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.
+          </p>
+        </div>
+      )}
+
       {/* Below the invite form (Ed, 2026-12-22): the form opens at the top, the list waits under it. */}
       {/* One filter row (Ed, 2026-12-25, option A): All · Active · Paused · Waiting to join, and a
           search. "Waiting to join" is the imported list, shown in place of the members table. */}
@@ -583,9 +628,12 @@ export default function MembersManager({
                           items={[
                             ...(levels.length ? [{ label: "Change level", onClick: () => openLevels(m) }] : []),
                             ...(m.status === "active"
-                              ? [m.pending
-                                  ? { label: "Resend invite", onClick: () => email(m, "invite") }
-                                  : { label: "Send password reset", onClick: () => email(m, "reset") }]
+                              ? m.pending
+                                ? [
+                                    { label: "Resend invite", onClick: () => email(m, "invite") },
+                                    { label: "Copy invite link", onClick: () => copyRowLink(m) },
+                                  ]
+                                : [{ label: "Send password reset", onClick: () => email(m, "reset") }]
                               : []),
                             m.status === "active" ? { label: "Pause membership", onClick: () => status(m, "paused") } : { label: "Reactivate", onClick: () => status(m, "active") },
                             { label: "Remove…", onClick: () => remove(m), danger: true },
