@@ -11,7 +11,8 @@ import { createTicketCheckout, getCheckout, stripeConfigured } from "../../../li
 /**
  * /api/tickets — paid tickets with Stripe Checkout (Ed, 2026-12-22).
  *   POST  { key, firstName, lastName, email, phone, smsConsent, page, embedded } → { ok, url } or,
- *         embedded, { ok, id, clientSecret } for Stripe's form on our own page. One ticket. A signed-in member pays as themselves (profile details).
+ *         embedded, { ok, id, clientSecret } for Stripe's form on our own page. `quantity` tickets (1–10,
+ *         Ed 2026-12-27), one buyer's details. A signed-in member pays as themselves (profile details).
  *         Nothing is written to HighLevel here: the webhook books them once Stripe says paid.
  *   GET   ?session=cs_… → { paid, key }: for the page they come back to, to say "You're in".
  * The session is re-checked here (real, on, takes tickets, has room). Same-origin, honeypot.
@@ -24,6 +25,8 @@ const Post = z.object({
   email: z.string().trim().max(254).default(""),
   phone: z.string().trim().max(30).default(""),
   smsConsent: z.boolean().default(false),
+  /** How many tickets in this purchase (Ed, 2026-12-27): guests' names are taken at the door. */
+  quantity: z.number().int().min(1).max(10).default(1),
   typoConfirmed: z.boolean().default(false),
   /** One more ticket for someone else: use the details typed in, even for a signed-in member. */
   guest: z.boolean().default(false),
@@ -79,6 +82,10 @@ export async function POST(request: Request) {
 
   const taken = await seatsTaken(found.room, found.start.getTime());
   if (taken !== null && taken >= found.capacity) return Response.json({ ok: false, full: true, error: "Sold out." });
+  if (taken !== null && taken + b.quantity > found.capacity) {
+    const left = found.capacity - taken;
+    return Response.json({ ok: false, left, error: `Only ${left} ${left === 1 ? "ticket" : "tickets"} left.` });
+  }
 
   const origin = new URL(request.url).origin;
   const back = (q: string) => `${origin}${b.page}${b.page.includes("?") ? "&" : "?"}${q}`;
@@ -88,6 +95,7 @@ export async function POST(request: Request) {
     // George's own words first, if he wrote any (Ed, 2026-12-23), then when and where.
     description: [fm.ticketDescription, `${when} at SoundPlex Studios, Pennsauken NJ`].filter(Boolean).join(" · "),
     amountCents: Math.round(price * 100),
+    quantity: b.quantity,
     email: person.email,
     successUrl: back("ticket=paid&checkout={CHECKOUT_SESSION_ID}"),
     cancelUrl: back("ticket=cancelled"),
@@ -99,6 +107,7 @@ export async function POST(request: Request) {
       lastName: person.lastName,
       email: person.email,
       phone: person.phone,
+      qty: String(b.quantity),
       member: member && !b.guest ? "1" : "",
       sms: (!member || b.guest) && b.smsConsent ? "1" : "",
       page: b.page,
