@@ -154,8 +154,8 @@ In the **Studio Productions** list, the status of a HighLevel-dated production s
     id: "soundplex-tickets",
     section: "events",
     title: "SoundPlex: tickets, who's coming, coupon codes and refunds",
-    summary: "Where RSVPs and ticket buyers show up in HighLevel, how coupon codes work, and how refunds work.",
-    keywords: ["ticket", "stripe", "refund", "who is coming", "rsvp list", "attendees", "paid", "receipt", "coupon", "promo code", "discount", "party", "group"],
+    summary: "Where RSVPs and ticket buyers show up in HighLevel, what the Availability line says, and how coupon codes and refunds work.",
+    keywords: ["ticket", "stripe", "refund", "who is coming", "rsvp list", "attendees", "paid", "receipt", "coupon", "promo code", "discount", "party", "group", "availability", "sold out", "spots left", "going"],
     body: `
 ## Who's coming
 
@@ -167,7 +167,24 @@ People pay by card on a secure Stripe page. Nobody is added to HighLevel until t
 
 A buyer can get up to 10 tickets in one purchase, as long as there are seats left. It's one payment and one booking under the buyer's name, marked as a party, like "Kind Kamera (party of 4)". Take the other guests' names at the door. If the same person buys again later, the seats are added to their booking. The booking's description lists each purchase with its amount.
 
-HighLevel's own count for the date (like 14/80) counts bookings, not seats, so a party of 4 shows as 1 there. The website counts every seat: the sold-out check, the seats-left line and the Productions report all use the real number.
+HighLevel's own count for the date (like 14/80) counts bookings, not seats, so a party of 4 shows as 1 there. The website counts every seat: the sold-out check, the Availability line and the Productions report all use the real number.
+
+On the website, visitors choose how many tickets they want first, then press **Buy**. The price updates as they change the number. Under the share link it says "Buying for a group? Pick how many tickets below." so a group knows one person can pay for everyone.
+
+## What the Availability line says
+
+On the calendar and on each production's page, an **Availability** line sits under the price. It changes with the number of people going:
+
+- **Tickets available** (or **Spots available** for a free RSVP) while fewer than 10 people are going. No number shows yet, so a new date doesn't look empty.
+- **24 going** once 10 or more people are going.
+- **Only 6 spots left**, highlighted, when 10 or fewer seats are left.
+- **Sold out** (or **Full** for a free RSVP) when every seat is taken. The Buy button goes away.
+
+The number refreshes about once a minute, so a purchase or a cancellation can take a minute to show.
+
+## "You have a ticket"
+
+After buying, a visitor's browser shows **You have a ticket** for that date. If you cancel their booking in HighLevel, or refund them in full in Stripe, that line clears the next time they open the page, and they can buy again.
 
 ## Coupon codes
 

@@ -8,6 +8,7 @@ import { fromCalItems, roomsName } from "../../../lib/venue/data";
 import { useVenueSession } from "../../../lib/venue/session";
 import Check from "./Check";
 import RsvpPanel from "./RsvpPanel";
+import Availability from "./Availability";
 
 /**
  * A production page's upcoming dates (Ed, 2026-12-22): each date with its room and, when people
@@ -60,6 +61,13 @@ export default function ProductionDates({ items }: { items: CalItem[] }) {
                     {" "}
                     · {time(e.start)} to {time(e.end)} · {roomsName(e)}
                   </span>
+                  {/* Several dates: each says how full it is (the page header shows the next one). */}
+                  {events.length > 1 && e.rsvp && (
+                    <span className="text-white/60">
+                      {" · "}
+                      <Availability e={e} />
+                    </span>
+                  )}
                 </p>
                 {e.rsvp &&
                   (going && !isOpen ? (

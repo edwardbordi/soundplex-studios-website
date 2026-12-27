@@ -89,12 +89,6 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
 
   const left = count !== undefined ? rsvp.capacity - count : undefined;
   const full = left !== undefined && left <= 0;
-  const countLine =
-    count !== undefined && count > 0 ? (
-      <p className="mt-3 text-[13px] text-white/55">
-        {count} going{left !== undefined && left > 0 && left <= 10 ? ` · ${left} ${left === 1 ? "spot" : "spots"} left` : ""}
-      </p>
-    ) : null;
 
   const ticket = rsvp.admission === "ticket";
   // Up to 10 a purchase, never more than are left.
@@ -110,7 +104,6 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
         <a href={rsvp.ticketUrl} target="_blank" rel="noopener" className="inline-block rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505]" style={{ background: ACCENT }}>
           Get a ticket{rsvp.ticketPrice ? ` · ${rsvp.ticketPrice}` : ""}
         </a>
-        {countLine}
       </div>
     ) : null;
   }
@@ -204,7 +197,6 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
             Can&apos;t make it
           </button>
         )}
-        {countLine}
         {error && <p className="mt-2 text-[13px] text-[#ff8a80]" role="alert">{error.text}</p>}
       </div>
     );
@@ -214,7 +206,6 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
     return (
       <div className="w-full">
         <p className="text-[14px] text-white/70">{ticket ? "Sold out." : "This one's full."}</p>
-        {countLine}
       </div>
     );
   }
@@ -231,7 +222,6 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
         <button type="button" disabled={busy} onClick={() => send()} className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505] disabled:opacity-60" style={{ background: ACCENT }}>
           {busy ? (ticket ? "Opening payment…" : "Saving…") : ticket ? `${buyLabel}${priceTag}` : "RSVP · Free"}
         </button>
-        {countLine}
         {error && <p className="mt-2 text-[13px] text-[#ff8a80]" role="alert">{error.text}</p>}
       </div>
     );
@@ -249,7 +239,6 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
         <button type="button" onClick={() => setFormOpen(true)} className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505]" style={{ background: ACCENT }}>
           {ticket ? `${buyLabel}${priceTag}` : "RSVP · Free"}
         </button>
-        {countLine}
       </div>
     );
   }

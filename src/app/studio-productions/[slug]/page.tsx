@@ -21,6 +21,7 @@ import { ROOM_NAMES, getProductionDates, isRunning } from "../../../lib/events/p
 import { dollars } from "../../../lib/events/productions";
 import { describeRepeat } from "../../../lib/events/schedule";
 import ProductionDates from "../../components/widgets/ProductionDates";
+import Availability from "../../components/widgets/Availability";
 import TicketReturn from "../../components/widgets/TicketReturn";
 import ShareLink from "../../components/widgets/ShareLink";
 import { eventJsonLd } from "../event-jsonld";
@@ -129,6 +130,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                   <dt>Where</dt><dd><Link href={`/rooms/${room}`} className="evp__roomlink">{roomName}</Link>, SoundPlex · 6713 Rudderow Ave, Pennsauken</dd>
                   {fm.producer && <><dt>Presented by</dt><dd>{fm.producer}</dd></>}
                   {priceText && <><dt>Price</dt><dd>{priceText}</dd></>}
+                  {/* The next date's seats, from the live count (Ed, 2026-12-27). */}
+                  {!fm.cancelled && !past && dates[0]?.rsvp && <><dt>Availability</dt><dd><Availability e={dates[0]} /></dd></>}
                   {fm.host && <><dt>Host</dt><dd>{fm.host}</dd></>}
                 </dl>
                 {fm.cancelled && fm.cancelledNote && <p className="evp__note">{fm.cancelledNote}</p>}
