@@ -237,12 +237,17 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
     );
   }
 
-  // A visitor: the short form.
+  // A visitor: the short form. For tickets the count comes first, same as a member sees it (Ed, 2026-12-27).
   if (!formOpen) {
     return (
       <div className="w-full">
+        {ticket && maxQty > 1 && (
+          <div className="mb-3">
+            <TicketCount value={n} max={maxQty} onChange={setQty} />
+          </div>
+        )}
         <button type="button" onClick={() => setFormOpen(true)} className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505]" style={{ background: ACCENT }}>
-          {ticket ? `Buy tickets${rsvp.ticketPrice ? ` · ${rsvp.ticketPrice} each` : ""}` : "RSVP · Free"}
+          {ticket ? `${buyLabel}${priceTag}` : "RSVP · Free"}
         </button>
         {countLine}
       </div>

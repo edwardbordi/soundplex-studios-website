@@ -10,7 +10,8 @@ import { useState } from "react";
  */
 const PROMPTS = {
   rsvp: "Bringing friends? Send them this link so they can RSVP and get their own reminders.",
-  ticket: "Bringing friends? Send them this link so they can get their own ticket and reminders.",
+  // A buyer can pay for the group now (Ed, 2026-12-27); the link is for friends who'd rather buy their own.
+  ticket: "Buying for a group? Pick how many tickets below. Or send friends this link to get their own.",
   other: "Know someone who'd like this? Send them this link.",
 };
 
