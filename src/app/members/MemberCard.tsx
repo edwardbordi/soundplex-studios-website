@@ -154,15 +154,20 @@ export default function MemberCard({
       {(note || editHref || profileHref) && (
         <div className="mt-auto flex items-center gap-2 border-t border-(--mx-line) px-6 py-4 text-[12.5px] leading-none text-(--mx-faint)">
           <span className="flex min-w-0 items-center gap-2">{note}</span>
-          {profileHref && !editHref && (
-            <Link href={profileHref} className="ml-auto shrink-0 text-[13px] text-(--mx-gold-text) hover:underline">
-              View full profile
-            </Link>
-          )}
-          {editHref && (
-            <Link href={editHref} className="ml-auto shrink-0 text-[13px] text-(--mx-gold-text) hover:underline">
-              Edit profile
-            </Link>
+          {/* Your own card links to both (Ed, 2026-12-27: there was no way to see your own full profile). */}
+          {(profileHref || editHref) && (
+            <span className="ml-auto flex shrink-0 items-center gap-4">
+              {profileHref && (
+                <Link href={profileHref} className="text-[13px] text-(--mx-gold-text) hover:underline">
+                  {editHref ? "View my profile" : "View full profile"}
+                </Link>
+              )}
+              {editHref && (
+                <Link href={editHref} className="text-[13px] text-(--mx-gold-text) hover:underline">
+                  Edit profile
+                </Link>
+              )}
+            </span>
           )}
         </div>
       )}

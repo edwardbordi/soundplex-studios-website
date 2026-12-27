@@ -14,6 +14,7 @@ import { membersBrowser } from "../../lib/members/browser";
 import { setSession } from "../../lib/venue/session";
 import { formatPhone } from "../../lib/phone";
 import { PASSWORD_RULES, passwordOk } from "../../lib/members/passwordRules";
+import CharCount, { PROFILE_LIMITS } from "./CharCount";
 
 /**
  * A member's profile + password (Ed, 2026-10-28).
@@ -606,11 +607,13 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
             </label>
             <label className={label}>
               What you do
-              <input className={`${field} mt-2 normal-case tracking-normal`} placeholder="Producer, vocalist, brand designer…" value={f.role} onChange={(e) => set("role", e.target.value)} />
+              <input className={`${field} mt-2 normal-case tracking-normal`} placeholder="Producer, vocalist, brand designer…" maxLength={PROFILE_LIMITS.role} value={f.role} onChange={(e) => set("role", e.target.value)} />
+                <CharCount value={f.role} max={PROFILE_LIMITS.role} />
             </label>
             <label className={label}>
               Business
-              <input className={`${field} mt-2 normal-case tracking-normal`} autoComplete="organization" placeholder="Your company or brand" value={f.business} onChange={(e) => set("business", e.target.value)} />
+              <input className={`${field} mt-2 normal-case tracking-normal`} autoComplete="organization" placeholder="Your company or brand" maxLength={PROFILE_LIMITS.business} value={f.business} onChange={(e) => set("business", e.target.value)} />
+                <CharCount value={f.business} max={PROFILE_LIMITS.business} />
             </label>
             {full && (
               <div className={`${label} sm:col-span-2`}>
@@ -623,15 +626,18 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
             )}
             <label className={`${label} sm:col-span-2`}>
               A line about you
-              <textarea rows={2} className={`${field} mt-2 resize-y normal-case tracking-normal`} placeholder="Interviews South Jersey business owners upstairs in Studio A, one long conversation at a time." value={f.bio} onChange={(e) => set("bio", e.target.value)} />
+              <textarea rows={2} className={`${field} mt-2 resize-y normal-case tracking-normal`} placeholder="Interviews South Jersey business owners upstairs in Studio A, one long conversation at a time." maxLength={PROFILE_LIMITS.bio} value={f.bio} onChange={(e) => set("bio", e.target.value)} />
+                <CharCount value={f.bio} max={PROFILE_LIMITS.bio} />
             </label>
             <label className={`${label} sm:col-span-2`}>
               What you can offer other members
-              <textarea rows={2} className={`${field} mt-2 resize-y normal-case tracking-normal`} placeholder="Mixing, photography, a room full of gear…" value={f.offers} onChange={(e) => set("offers", e.target.value)} />
+              <textarea rows={2} className={`${field} mt-2 resize-y normal-case tracking-normal`} placeholder="Mixing, photography, a room full of gear…" maxLength={PROFILE_LIMITS.offers} value={f.offers} onChange={(e) => set("offers", e.target.value)} />
+                <CharCount value={f.offers} max={PROFILE_LIMITS.offers} />
             </label>
             <label className={`${label} sm:col-span-2`}>
               What you’re looking for
-              <textarea rows={2} className={`${field} mt-2 resize-y normal-case tracking-normal`} placeholder="A drummer, a co-host, feedback on a pitch…" value={f.looking} onChange={(e) => set("looking", e.target.value)} />
+              <textarea rows={2} className={`${field} mt-2 resize-y normal-case tracking-normal`} placeholder="A drummer, a co-host, feedback on a pitch…" maxLength={PROFILE_LIMITS.looking} value={f.looking} onChange={(e) => set("looking", e.target.value)} />
+                <CharCount value={f.looking} max={PROFILE_LIMITS.looking} />
             </label>
           </div>
         </div>

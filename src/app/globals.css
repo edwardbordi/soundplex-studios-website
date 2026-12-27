@@ -2171,6 +2171,11 @@ body:has([data-studio-bar]) .sp-live { bottom: 4.25rem; }
    new-message pop-ups stack above the Ask button instead of on top of it. */
 body:has(#mx-root) .sp-ask { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
 body:has(#mx-root) .sp-toasts { bottom: calc(9rem + env(safe-area-inset-bottom)); }
+/* An open conversation on a phone: the Ask button would sit on the send button, so it steps
+   aside while the message box is on screen (Ed, 2026-12-27). */
+@media (max-width: 767px) {
+  body:has([data-chat-composer]) .sp-ask { display: none; }
+}
 @media (min-width: 768px) {
   body:has(#mx-root) .sp-ask { bottom: 1.25rem; }
   body:has(#mx-root) .sp-toasts { bottom: 5.5rem; }

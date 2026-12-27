@@ -369,7 +369,7 @@ An ask is the other side of a referral. Instead of waiting for someone to think 
 
 ## How long asks last
 
-Your open asks show on the board and on your profile, with how many referrals each has had. Each stays up for 30 days, then closes by itself. Use the menu on your ask to edit it, or mark **Found someone** when you’re done. **Ask again** puts an old one back up.
+Your open asks show on the board and on your profile, with how many referrals each has had. Each stays up for 30 days, then closes by itself. Use the menu on your ask to edit it, or choose **Close ask** when you’ve found someone or no longer need it. It moves to your past asks, and **Ask again** puts it back up.
 
 > **Tip:** Be specific. "A videographer for a 2-minute promo in January" gets more answers than "a videographer".
 `,
@@ -482,11 +482,11 @@ This is how other members send you business. Name the person or the thing you wa
 
 ## 5. Pick a few clear services
 
-Services are the small tags on your card, and members filter by them. Add three to six, each one a single service in a few words. Leave off dashes, symbols and long phrases.
+Services are the small tags on your card, and members filter by them. Add three to six, each one a single service in a few words, with each word capitalized. Leave off dashes, symbols and long phrases.
 
-- **Good:** "Video editing", "Headshots", "Drone footage"
-- **Good:** "Bookkeeping", "Payroll", "Tax prep"
-- **Good:** "Life coaching", "Public speaking", "Drum lessons"
+- **Good:** "Video Editing", "Headshots", "Drone Footage"
+- **Good:** "Bookkeeping", "Payroll", "Tax Prep"
+- **Good:** "Life Coaching", "Public Speaking", "Drum Lessons"
 - **Too many in one:** "Photo / Video / Editing / Drone"
 - **Too long:** "Full service bookkeeping and payroll for growing small businesses"
 
@@ -504,11 +504,12 @@ Write it the way you'd introduce yourself at a Plex event: friendly and in your 
 - **Too vague:** "Passionate creative with years of experience. Contact me for more info."
 - **Too long:** One big paragraph listing every job you've had since school. Members skim, so pick the parts that matter to them.
 
-For **featured work**, pick the one piece that best shows what you do: a video, a song, a portfolio page, a project or an article. Add a short line that says what it is.
+For **featured work**, paste a link to the one piece that best shows what you do. A YouTube or Vimeo video, or a SoundCloud or Spotify track, plays right on your profile page. Any other link, like a portfolio page or a project, shows as a link members can open.
 
-- **Good:** A link to a two-minute highlight reel, with "Wedding highlight film, shot at the Plex in October."
-- **Good:** A link to your latest single, with "My new song, recorded in Studio A."
-- **Too vague:** A link to your home page with no description.
+- **Good:** A two-minute highlight reel on YouTube.
+- **Good:** Your latest single on Spotify or SoundCloud.
+- **Good:** A portfolio page that shows your best work.
+- **Too vague:** Your home page, when it doesn't show any work.
 
 ## 7. Make it easy to reach you
 

@@ -11,20 +11,21 @@ import { MAX_SERVICES } from "../../lib/members/full-profile";
  * order is the order they show in, and the card shows the first six.
  */
 const SUGGEST = [
-  "Music production",
-  "Mixing & mastering",
+  // Each word capitalized and no dashes, as the profile guide asks (Ed, 2026-12-27).
+  "Music Production",
+  "Mixing and Mastering",
   "Recording",
   "Songwriting",
   "Podcasting",
-  "Podcast editing",
-  "Video production",
+  "Podcast Editing",
+  "Video Production",
   "Photography",
-  "Voice-over",
-  "Live performance",
-  "Graphic design",
-  "Social media",
+  "Voiceover",
+  "Live Performance",
+  "Graphic Design",
+  "Social Media",
   "Coaching",
-  "Event hosting",
+  "Event Hosting",
 ];
 
 export default function ServiceInput({ id, value, onChange }: { id: string; value: string[]; onChange: (next: string[]) => void }) {

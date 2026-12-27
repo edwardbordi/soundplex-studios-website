@@ -67,7 +67,8 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
         All members
       </Link>
 
-      <header className="mt-4 flex flex-wrap items-center gap-5">
+      {/* On a phone the photo sits above the name, so the text gets the full width (Ed, 2026-12-27). */}
+      <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
         <ProfilePhoto id={id} photo={photo || null} initials={initials.toUpperCase()} />
         <div className="min-w-0 flex-1">
           <h1 className="flex flex-wrap items-center gap-2.5 font-[family-name:var(--font-poppins)] text-[28px] font-medium leading-tight tracking-tight sm:text-[32px]">
