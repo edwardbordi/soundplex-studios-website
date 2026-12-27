@@ -153,9 +153,9 @@ In the **Studio Productions** list, the status of a HighLevel-dated production s
   {
     id: "soundplex-tickets",
     section: "events",
-    title: "SoundPlex: tickets, who's coming, and refunds",
-    summary: "Where RSVPs and ticket buyers show up in HighLevel, and how refunds work.",
-    keywords: ["ticket", "stripe", "refund", "who is coming", "rsvp list", "attendees", "paid", "receipt"],
+    title: "SoundPlex: tickets, who's coming, coupon codes and refunds",
+    summary: "Where RSVPs and ticket buyers show up in HighLevel, how coupon codes work, and how refunds work.",
+    keywords: ["ticket", "stripe", "refund", "who is coming", "rsvp list", "attendees", "paid", "receipt", "coupon", "promo code", "discount", "party", "group"],
     body: `
 ## Who's coming
 
@@ -163,11 +163,19 @@ Everyone who RSVPs or buys a ticket gets a booking on that room's **RSVPs** cale
 
 ## Tickets
 
-People pay by card on a secure Stripe page. Nobody is added to HighLevel until the payment goes through. Stripe emails them the receipt, and the money goes to the SoundPlex Stripe account. Each ticket buyer's booking says "Paid ticket" with the amount.
+People pay by card on a secure Stripe page. Nobody is added to HighLevel until the payment goes through. Stripe emails them the receipt, and the money goes to the SoundPlex Stripe account.
+
+A buyer can get up to 10 tickets in one purchase, as long as there are seats left. It's one payment and one booking under the buyer's name, marked as a party, like "Kind Kamera (party of 4)". Take the other guests' names at the door. If the same person buys again later, the seats are added to their booking. The booking's description lists each purchase with its amount.
+
+HighLevel's own count for the date (like 14/80) counts bookings, not seats, so a party of 4 shows as 1 there. The website counts every seat: the sold-out check, the seats-left line and the Productions report all use the real number.
+
+## Coupon codes
+
+The payment page has an **Add promotion code** box. Make codes in your Stripe dashboard under **Product catalog**, then **Coupons**: create a coupon (percent or dollar amount off), then add a promotion code to it (the word people type, like MEMBER20). You can set an end date and how many times it can be used. Coupons made in HighLevel don't work here, because they don't reach Stripe. A code works on any ticket, not just one show. The buyer's booking note shows which code they used.
 
 ## Refunds
 
-Refunds are done by hand. Find the payment in Stripe under **Payments** and press **Refund**. Then delete or cancel that person's booking on the RSVPs calendar in HighLevel. The website never cancels a paid ticket on its own.
+Refund in Stripe: find the payment under **Payments** and press **Refund**. The seats free up on their own. A full refund cancels the booking. A partial refund gives back seats by the ticket: refunding 2 of 4 tickets makes it a party of 2. A note is added to the buyer's contact in HighLevel either way. You don't need to touch the RSVPs calendar.
 
 ## The older productions
 

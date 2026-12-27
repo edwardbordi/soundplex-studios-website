@@ -69,6 +69,8 @@ export async function createTicketCheckout(t: {
   name: string;
   description: string;
   amountCents: number;
+  /** Tickets in this purchase (1–10): one line item, Stripe charges amountCents × quantity. */
+  quantity?: number;
   email: string;
   successUrl: string;
   cancelUrl: string;
@@ -79,8 +81,11 @@ export async function createTicketCheckout(t: {
     "/checkout/sessions",
     {
       mode: "payment",
-      line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: t.amountCents, product_data: { name: t.name, description: t.description } } } },
+      line_items: { 0: { quantity: Math.max(1, Math.min(10, Math.floor(t.quantity ?? 1))), price_data: { currency: "usd", unit_amount: t.amountCents, product_data: { name: t.name, description: t.description } } } },
       customer_email: t.email || undefined,
+      // George's coupon codes (Ed, 2026-12-27): Stripe shows an "Add promotion code" box and checks
+      // the code. Codes are made in George's Stripe dashboard (HighLevel's coupons don't reach Stripe).
+      allow_promotion_codes: true,
       ...(t.embedded
         ? { ui_mode: "embedded_page", redirect_on_completion: "if_required", return_url: t.successUrl }
         : { success_url: t.successUrl, cancel_url: t.cancelUrl }),
@@ -100,15 +105,69 @@ export async function createTicketCheckout(t: {
   return { id, url, clientSecret };
 }
 
-export type Checkout = { id: string; paid: boolean; amountTotal: number; metadata: Record<string, string> };
+export type Checkout = {
+  id: string;
+  paid: boolean;
+  amountTotal: number;
+  /** Taken off by a promotion code, in cents (0 when none was used). */
+  discountCents: number;
+  /** The promotion code's id (promo_…), when one was used. */
+  promotionCodeId: string | null;
+  paymentIntentId: string | null;
+  metadata: Record<string, string>;
+};
 
 export function toCheckout(j: Json): Checkout {
+  const discounts = (j.discounts as Json[] | undefined) ?? [];
+  const promo = discounts.map((d) => d.promotion_code).find((p) => typeof p === "string" || (p && typeof p === "object"));
+  const pi = j.payment_intent;
   return {
     id: String(j.id ?? ""),
     paid: j.payment_status === "paid",
     amountTotal: Number(j.amount_total ?? 0),
+    discountCents: Number((j.total_details as Json | undefined)?.amount_discount ?? 0),
+    promotionCodeId: typeof promo === "string" ? promo : promo ? String((promo as Json).id ?? "") || null : null,
+    paymentIntentId: typeof pi === "string" ? pi : pi && typeof pi === "object" ? String((pi as Json).id ?? "") || null : null,
     metadata: Object.fromEntries(Object.entries((j.metadata as Json | undefined) ?? {}).map(([k, v]) => [k, String(v)])),
   };
+}
+
+/** The code a buyer typed (e.g. "MEMBER20"), for the HighLevel note. Null if Stripe doesn't answer. */
+export async function promotionCodeText(id: string | null): Promise<string | null> {
+  if (!id || !/^promo_[A-Za-z0-9]+$/.test(id)) return null;
+  const r = await call(`/promotion_codes/${id}`);
+  return r.ok && typeof r.json.code === "string" ? r.json.code : null;
+}
+
+/**
+ * A ticket payment and how many of its tickets have been refunded so far, from the payment's own
+ * metadata (the checkout copies its metadata there). `released` is how many seats we've already
+ * given back for refunds, so a webhook Stripe sends twice never frees the same seats twice.
+ */
+export async function getTicketPayment(paymentIntentId: string): Promise<{ metadata: Record<string, string>; amountCents: number; refundedCents: number } | null> {
+  if (!/^pi_[A-Za-z0-9]+$/.test(paymentIntentId)) return null;
+  const r = await call(`/payment_intents/${paymentIntentId}?expand[]=latest_charge`);
+  if (!r.ok) return null;
+  const charge = (r.json.latest_charge as Json | null) ?? null;
+  return {
+    metadata: Object.fromEntries(Object.entries((r.json.metadata as Json | undefined) ?? {}).map(([k, v]) => [k, String(v)])),
+    amountCents: Number(charge?.amount ?? r.json.amount_received ?? r.json.amount ?? 0),
+    refundedCents: Number(charge?.amount_refunded ?? 0),
+  };
+}
+
+/** Record on the payment how many seats have been given back for refunds (see getTicketPayment). */
+export async function markSeatsReleased(paymentIntentId: string, released: number): Promise<boolean> {
+  if (!/^pi_[A-Za-z0-9]+$/.test(paymentIntentId)) return false;
+  const r = await call(`/payment_intents/${paymentIntentId}`, { metadata: { released: String(released) } });
+  return r.ok;
+}
+
+/** Tickets refunded so far on a payment: refunded money divided by what one ticket actually cost (after any code). */
+export function ticketsRefunded(quantity: number, amountCents: number, refundedCents: number): number {
+  if (quantity <= 0 || amountCents <= 0 || refundedCents <= 0) return 0;
+  if (refundedCents >= amountCents) return quantity;
+  return Math.min(quantity, Math.floor((refundedCents + 1) / (amountCents / quantity)));
 }
 
 export async function getCheckout(id: string): Promise<Checkout | null> {
@@ -129,7 +188,7 @@ export function verifyStripeSignature(body: string, header: string | null, secre
 }
 
 /** One paid ticket, for the Productions report: which session, how much, how much went back. */
-export type TicketSale = { checkoutId: string; key: string; slug: string; amountCents: number; refundedCents: number; createdMs: number };
+export type TicketSale = { checkoutId: string; key: string; slug: string; quantity: number; amountCents: number; refundedCents: number; createdMs: number };
 
 /**
  * Every paid ticket checkout created since `sinceMs`, with what was refunded on it (null when
@@ -153,6 +212,7 @@ export async function listTicketSales(sinceMs: number): Promise<TicketSale[] | n
         checkoutId: c.id,
         key: c.metadata.key,
         slug: c.metadata.slug ?? "",
+        quantity: Math.max(1, Number(c.metadata.qty ?? 1) || 1),
         amountCents: c.amountTotal,
         refundedCents: Number(charge?.amount_refunded ?? 0),
         createdMs: Number(s.created ?? 0) * 1000,

@@ -102,7 +102,7 @@ export async function getRsvpBreakdown(from: Date, to: Date): Promise<Map<string
           if (!start || !live(r)) continue;
           const k = rsvpKey(room, start.getTime());
           const n = seatsOf(r);
-          const paid = /paid ticket/i.test(`${r.description ?? ""} ${r.notes ?? ""}`);
+          const paid = /paid (?:\d+ )?tickets?/i.test(`${r.description ?? ""} ${r.notes ?? ""}`);
           const cur = out.get(k) ?? { seats: 0, free: 0, paid: 0 };
           out.set(k, { seats: cur.seats + n, free: cur.free + (paid ? 0 : n), paid: cur.paid + (paid ? n : 0) });
         }
@@ -159,8 +159,9 @@ export async function bookRsvp(r: {
   smsConsent: boolean;
   page: string;
   ip: string;
-  /** A paid ticket (Stripe, lib/stripe.ts): already paid for, so it's booked even if the room filled meanwhile. */
-  paid?: { amountCents: number; checkoutId: string };
+  /** A paid ticket (Stripe, lib/stripe.ts): already paid for, so it's booked even if the room filled meanwhile.
+   *  `party` is how many tickets were bought; `code` is the promotion code used, if any. */
+  paid?: { amountCents: number; checkoutId: string; code?: string | null };
 }): Promise<RsvpResult> {
   const cfg = askHighLevel();
   const calendarId = rsvpCalendars()[r.room];
@@ -179,7 +180,20 @@ export async function bookRsvp(r: {
     if (!s) return { ok: false, error: "Couldn't check the room just now. Try again in a minute." };
     const existing = s.appts.find((a) => a.contactId === contactId);
     const others = s.seats - (existing ? seatsOf(existing) : 0);
-    if (!r.paid && others + r.party > r.production.capacity) {
+    const priorText = existing ? `${existing.description ?? ""} ${existing.notes ?? ""}` : "";
+    // Stripe can send the same "paid" twice: a purchase already on the appointment is never added again.
+    if (r.paid && existing && priorText.includes(r.paid.checkoutId)) {
+      return { ok: true, going: s.seats, party: seatsOf(existing), appointmentId: String(existing.id) };
+    }
+    // A second paid purchase by the same person ADDS seats (Ed, 2026-12-27): 2 tickets, then 2 more, is a party of 4.
+    // A free RSVP again still sets the party size, as before.
+    const party = r.paid && existing ? seatsOf(existing) + r.party : r.party;
+    // Earlier purchases stay listed on the appointment, so refunds and repeats can be matched to them.
+    const priorPaid = (priorText.match(/Paid (?:\d+ )?tickets?[^()]*\(Stripe cs_[A-Za-z0-9_]+\)\./g) ?? []).join(" ");
+    const paidLine = r.paid
+      ? `Paid ${r.party > 1 ? `${r.party} tickets` : "ticket"}, $${(r.paid.amountCents / 100).toFixed(2)}${r.paid.code ? ` with code ${r.paid.code}` : ""} (Stripe ${r.paid.checkoutId}).`
+      : "";
+    if (!r.paid && others + party > r.production.capacity) {
       const left = Math.max(0, r.production.capacity - others);
       return { ok: false, full: true, left, error: left ? `Only ${left} ${left === 1 ? "spot" : "spots"} left.` : "This one's full." };
     }
@@ -193,8 +207,8 @@ export async function bookRsvp(r: {
       assignedUserId: owner,
       // Just the production's name, so HighLevel messages can say {{appointment.title}} ("Kind Kamera")
       // (Ed, 2026-12-19). Who it is is the appointment's contact; the party size is in the description.
-      title: `${r.production.title}${r.party > 1 ? ` (party of ${r.party})` : ""}`,
-      description: `${r.production.title}. Party of ${r.party}.${r.member ? " Member." : ""}${r.paid ? ` Paid ticket, $${(r.paid.amountCents / 100).toFixed(2)} (Stripe ${r.paid.checkoutId}).` : ""}`,
+      title: `${r.production.title}${party > 1 ? ` (party of ${party})` : ""}`,
+      description: `${r.production.title}. Party of ${party}.${r.member ? " Member." : ""}${[priorPaid, paidLine].filter(Boolean).map((x) => ` ${x}`).join("")}`,
       startTime: r.start.toISOString(),
       endTime: r.end.toISOString(),
       appointmentStatus: "confirmed",
@@ -209,7 +223,8 @@ export async function bookRsvp(r: {
       return { ok: false, error: "Couldn't save your RSVP just now. Try again in a minute." };
     }
 
-    if (!existing) {
+    // Tags and the note: on a first booking, and on every paid purchase (a second purchase is new money).
+    if (!existing || r.paid) {
       await tag(contactId, [
         `rsvp-${r.production.slug}`,
         ...(r.paid ? ["paid-ticket", `ticket-${r.production.slug}`] : []),
@@ -221,8 +236,8 @@ export async function bookRsvp(r: {
       const when = r.start.toLocaleString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
       await note(
         contactId,
-        `${r.paid ? "Ticket" : "RSVP"}${r.member ? " (member)" : ""}: ${r.production.title}, ${when}${r.party > 1 ? `, party of ${r.party}` : ""}. From ${r.page}.` +
-          (r.paid ? ` Paid $${(r.paid.amountCents / 100).toFixed(2)} by card (Stripe ${r.paid.checkoutId}). Refunds are made in Stripe.` : "") +
+        `${r.paid ? (r.party > 1 ? `${r.party} tickets` : "Ticket") : "RSVP"}${r.member ? " (member)" : ""}: ${r.production.title}, ${when}${!r.paid && r.party > 1 ? `, party of ${r.party}` : ""}${r.paid && existing ? ` (now a party of ${party})` : ""}. From ${r.page}.` +
+          (r.paid ? ` Paid $${(r.paid.amountCents / 100).toFixed(2)} by card${r.paid.code ? ` with code ${r.paid.code}` : ""} (Stripe ${r.paid.checkoutId}). Refunds are made in Stripe; the seats free up by themselves.` : "") +
           (r.member
             ? ""
             : r.smsConsent
@@ -232,11 +247,42 @@ export async function bookRsvp(r: {
     }
     const created = (res.json.id ?? (res.json.appointment as Raw | undefined)?.id ?? (res.json.event as Raw | undefined)?.id) as unknown;
     const appointmentId = existing ? String(existing.id) : typeof created === "string" ? created : undefined;
-    return { ok: true, going: others + r.party, party: r.party, ...(appointmentId ? { appointmentId } : {}) };
+    return { ok: true, going: others + party, party, ...(appointmentId ? { appointmentId } : {}) };
   } catch (err) {
     console.error("[rsvp] book threw", err);
     return { ok: false, error: "Couldn't save your RSVP just now. Try again in a minute." };
   }
+}
+
+/**
+ * Give back seats after a ticket refund (Ed, 2026-12-27): the buyer's appointment for that session
+ * shrinks by `seats` ("party of 4" → "party of 2"), or is cancelled when nothing is left. Called by
+ * the Stripe webhook; Stripe-side bookkeeping (lib/stripe.ts markSeatsReleased) stops a repeat.
+ */
+export async function releaseSeats(r: { room: string; start: Date; email: string; seats: number; reason: string }): Promise<{ ok: boolean; party?: number }> {
+  const cfg = askHighLevel();
+  const calendarId = rsvpCalendars()[r.room];
+  if (!cfg || !calendarId || r.seats <= 0) return { ok: false };
+  const contactId = await contactIdByEmail(r.email);
+  if (!contactId) return { ok: false };
+  const s = await session(calendarId, cfg.locationId, r.start.getTime());
+  if (!s) return { ok: false };
+  const appt = s.appts.find((a) => a.contactId === contactId);
+  if (!appt) return { ok: true, party: 0 }; // already cancelled by hand
+  const left = seatsOf(appt) - r.seats;
+  const title = String(appt.title ?? "").replace(PARTY_OF, "").trim();
+  const body =
+    left > 0
+      ? {
+          title: `${title}${left > 1 ? ` (party of ${left})` : ""}`,
+          description: String(appt.description ?? "").replace(PARTY_DESC, `Party of ${left}`),
+          ignoreFreeSlotValidation: true,
+        }
+      : { appointmentStatus: "cancelled", ignoreFreeSlotValidation: true };
+  const res = await hl(`/calendars/events/appointments/${String(appt.id)}`, { method: "PUT", version: "2021-04-15", body });
+  if (!res.ok) return { ok: false };
+  await note(contactId, `${r.reason}: ${r.seats} ${r.seats === 1 ? "seat" : "seats"} given back. ${left > 0 ? `Now a party of ${left}.` : "Booking cancelled."}`);
+  return { ok: true, party: Math.max(0, left) };
 }
 
 /** Cancel one contact's RSVP to one session (members, from the members area). */

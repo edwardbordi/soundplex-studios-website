@@ -1,7 +1,7 @@
 import "server-only";
 import { getRoomBookings } from "../highlevel/room-calendar";
 import { getRsvpBreakdown } from "../highlevel/rsvp";
-import { listTicketSales } from "../stripe";
+import { listTicketSales, ticketsRefunded } from "../stripe";
 import { ROOM_CAPACITY, ROOM_NAMES, rsvpKey } from "./constants";
 import { getAllEvents } from "./events";
 import { ownSlots, productionsByTitle, titleKey } from "./productions";
@@ -124,7 +124,8 @@ export async function productionsReport(range: Range, now = Date.now(), custom?:
     const m = money.get(s.key) ?? { tickets: 0, gross: 0, refunded: 0, slug: s.slug };
     m.gross += s.amountCents;
     m.refunded += s.refundedCents;
-    if (s.refundedCents < s.amountCents) m.tickets += 1;
+    // A purchase can hold several tickets (Ed, 2026-12-27); refunded ones don't count.
+    m.tickets += s.quantity - ticketsRefunded(s.quantity, s.amountCents, s.refundedCents);
     money.set(s.key, m);
   }
   // A sale for a date no longer on the calendar (canceled after people paid) still belongs in the report.

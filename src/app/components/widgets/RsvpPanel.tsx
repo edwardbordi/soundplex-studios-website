@@ -17,6 +17,25 @@ import EmbeddedPay, { canEmbed } from "./EmbeddedPay";
  */
 
 const ACCENT = "#d4a030";
+/** How many tickets (Ed, 2026-12-27): a small − n + stepper, 1 up to `max`. Not a native select. */
+function TicketCount({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
+  const btn = "grid h-9 w-9 place-items-center rounded-[4px] border border-white/20 text-[16px] font-semibold hover:border-white/50 disabled:opacity-35 disabled:hover:border-white/20";
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-[13.5px] text-white/70">Tickets</span>
+      <div className="flex items-center gap-2" role="group" aria-label="How many tickets">
+        <button type="button" className={btn} disabled={value <= 1} onClick={() => onChange(value - 1)} aria-label="One fewer ticket">
+          −
+        </button>
+        <span className="w-6 text-center text-[15px] font-semibold tabular-nums" aria-live="polite">{value}</span>
+        <button type="button" className={btn} disabled={value >= max} onClick={() => onChange(value + 1)} aria-label="One more ticket">
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
 const field = "w-full rounded-[4px] border border-white/15 bg-white/[0.04] px-3 py-2.5 text-[14.5px] text-white placeholder:text-white/35 focus:border-[#d4a030] focus:outline-none";
 
 export default function RsvpPanel({ e, member, onDone, startOpen = false, onCancel, another = false }: { e: VenueEvent; member: boolean; onDone?: (msg: string) => void; /** Cancel on the form: close whatever opened it, if anything did. */ onCancel?: () => void; /** Start on the form for one more ticket, for someone else (Ed, 2026-12-23). */ another?: boolean; /** Opened by its own button already (a date row): show the form at once, not a second button. */ startOpen?: boolean }) {
@@ -30,6 +49,8 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
   /** Stripe's form, open on our page. */
   const [paying, setPaying] = useState<{ id: string; clientSecret: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Tickets in this purchase: one buyer pays for the group; guests' names are taken at the door. */
+  const [qty, setQty] = useState(1);
   const [error, setError] = useState<{ text: string; field?: string; suggestion?: string } | null>(null);
   const [f, setF] = useState({ firstName: "", lastName: "", email: "", phone: "" });
   const [sms, setSms] = useState(false);
@@ -76,7 +97,13 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
     ) : null;
 
   const ticket = rsvp.admission === "ticket";
-  const priceTag = rsvp.ticketPrice ? ` · ${rsvp.ticketPrice}` : "";
+  // Up to 10 a purchase, never more than are left.
+  const maxQty = Math.max(1, Math.min(10, left ?? 10));
+  const n = Math.min(qty, maxQty);
+  const each = Number(String(rsvp.ticketPrice ?? "").replace(/[^0-9.]/g, ""));
+  const total = each > 0 ? `$${(each * n).toFixed(Number.isInteger(each * n) ? 0 : 2)}` : "";
+  const priceTag = rsvp.ticketPrice ? ` · ${n > 1 && total ? total : rsvp.ticketPrice}` : "";
+  const buyLabel = n > 1 ? `Buy ${n} tickets` : "Buy a ticket";
   if (ticket && rsvp.pay !== "stripe") {
     return rsvp.ticketUrl ? (
       <div className="w-full">
@@ -96,7 +123,7 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
       const res = await fetch("/api/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: rsvp.key, page: location.pathname, guest: buyAnother, embedded: canEmbed(), ...(person ?? {}) }),
+        body: JSON.stringify({ key: rsvp.key, page: location.pathname, guest: buyAnother, embedded: canEmbed(), quantity: n, ...(person ?? {}) }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; id?: string; clientSecret?: string; error?: string; field?: string; suggestion?: string };
       if (j.ok && j.id && j.clientSecret) {
@@ -137,8 +164,8 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
         <EmbeddedPay
           id={paying.id}
           clientSecret={paying.clientSecret}
-          title={`${e.title} ticket`}
-          onPaid={() => (setBuyAnother(false), setFormOpen(false))}
+          title={`${e.title} ${n > 1 ? `tickets (${n})` : "ticket"}`}
+          onPaid={() => (setBuyAnother(false), setFormOpen(false), setQty(1))}
           onClose={() => setPaying(null)}
         />
       </div>
@@ -168,7 +195,7 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
         {ticket ? (
           <>
             <button type="button" onClick={() => (setBuyAnother(true), setFormOpen(true), setError(null))} className="mt-3 block rounded-[4px] border border-white/20 px-4 py-2 text-[13.5px] font-semibold hover:border-white/50">
-              Buy another ticket
+              Buy more tickets
             </button>
             <p className="mt-3 text-[13px] text-white/55">Can&apos;t make it? Call or text us about a refund.</p>
           </>
@@ -196,8 +223,13 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
   if (member && !buyAnother) {
     return (
       <div className="w-full">
+        {ticket && maxQty > 1 && (
+          <div className="mb-3">
+            <TicketCount value={n} max={maxQty} onChange={setQty} />
+          </div>
+        )}
         <button type="button" disabled={busy} onClick={() => send()} className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505] disabled:opacity-60" style={{ background: ACCENT }}>
-          {busy ? (ticket ? "Opening payment…" : "Saving…") : ticket ? `Buy a ticket${priceTag}` : "RSVP · Free"}
+          {busy ? (ticket ? "Opening payment…" : "Saving…") : ticket ? `${buyLabel}${priceTag}` : "RSVP · Free"}
         </button>
         {countLine}
         {error && <p className="mt-2 text-[13px] text-[#ff8a80]" role="alert">{error.text}</p>}
@@ -210,7 +242,7 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
     return (
       <div className="w-full">
         <button type="button" onClick={() => setFormOpen(true)} className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505]" style={{ background: ACCENT }}>
-          {ticket ? `Buy a ticket${priceTag}` : "RSVP · Free"}
+          {ticket ? `Buy tickets${rsvp.ticketPrice ? ` · ${rsvp.ticketPrice} each` : ""}` : "RSVP · Free"}
         </button>
         {countLine}
       </div>
@@ -225,7 +257,8 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
         send({ firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), phone: f.phone.trim(), smsConsent: sms, typoConfirmed: typoOk });
       }}
     >
-      <p className="text-[14px] font-semibold">{buyAnother ? "Who's this ticket for?" : ticket ? "Who's the ticket for?" : "Save your spot"}</p>
+      <p className="text-[14px] font-semibold">{buyAnother ? "Who are these tickets for?" : ticket ? "Your tickets" : "Save your spot"}</p>
+      {ticket && maxQty > 1 && <TicketCount value={n} max={maxQty} onChange={setQty} />}
       <div className="grid grid-cols-2 gap-2">
         <input className={field} placeholder="First name" autoComplete="given-name" required value={f.firstName} onChange={(x) => setF({ ...f, firstName: x.target.value })} />
         <input className={field} placeholder="Last name" autoComplete="family-name" value={f.lastName} onChange={(x) => setF({ ...f, lastName: x.target.value })} />
@@ -314,7 +347,9 @@ export default function RsvpPanel({ e, member, onDone, startOpen = false, onCanc
       <input className={field} type="tel" placeholder="Mobile" autoComplete="tel" required value={f.phone} onChange={(x) => setF({ ...f, phone: x.target.value })} />
       {/* One person per RSVP (Ed, 2026-12-19): no "+1s", so every seat is a real contact with a reminder. */}
       <p className="text-[12px] text-white/50">
-        {ticket ? "One ticket each. Next, you pay by card on a secure page, and your receipt comes by email." : "Bringing someone? Ask them to RSVP too, so we save them a seat."}
+        {ticket
+          ? `${n > 1 ? "One payment covers your whole group, and we'll take your guests' names at the door. " : ""}Next, you pay by card on a secure page and get your receipt by email. Have a promo code? Add it on that page.`
+          : "Bringing someone? Ask them to RSVP too, so we save them a seat."}
       </p>
       <label className="flex items-start gap-2 text-[11px] leading-snug text-white/45">
         <input type="checkbox" checked={sms} onChange={(x) => setSms(x.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#d4a030]" />
