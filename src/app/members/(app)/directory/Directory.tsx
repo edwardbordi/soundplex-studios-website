@@ -11,7 +11,7 @@ import { isWebsite, socialHref } from "../../../../lib/social";
 import ContactIcons from "../../ContactIcons";
 import MemberCard from "../../MemberCard";
 import PresenceAvatar from "../PresenceAvatar";
-import { LevelIcons, useLevels } from "../../LevelBadges";
+import { useLevels } from "../../LevelBadges";
 import FilterPanel, { ActiveFilters, filterCount, toggleIn, type FilterSel } from "../FilterPanel";
 import { Em, PANEL, PageHead } from "../shared";
 
@@ -240,8 +240,8 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
                     <span className="min-w-0">
                       <span className="block truncate text-[15px] font-medium text-(--mx-text)">
                         {name}
-                        <LevelIcons memberId={m.id} className="ml-2" />
-                        {me ? <span className="ml-2 text-[12px] text-(--mx-faint)">(you)</span> : null}
+                        {/* The same chip as the member card (Ed, 2026-12-27: not "(you)" in plain text). */}
+                        {me ? <span className="ml-2 inline-block rounded-[3px] bg-(--mx-hover) px-1.5 py-px align-middle text-[11px] uppercase tracking-wider text-(--mx-muted)">You</span> : null}
                       </span>
                       <span className="block truncate text-[13.5px] text-(--mx-gold-text)">{[m.role, m.business].filter(Boolean).join(" · ")}</span>
                       {m.services.length ? (

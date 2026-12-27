@@ -9,7 +9,6 @@ import { setSession, useVenueSession } from "../../../lib/venue/session";
 import { Avatar } from "./MemberShell";
 import { useState } from "react";
 import ProfileNudge from "./ProfileNudge";
-import { LevelIcons } from "../LevelBadges";
 import { EYEBROW, Em, PANEL, PageHead, eventTitle, fmtDay, fmtRange, isLive, rsvpIdOf, toggleRsvp, useEvents, useGoing, useNow, useRsvps } from "./shared";
 
 /**
@@ -160,7 +159,6 @@ export default function NowView({ items, showSamples }: { items: CalItem[]; show
                         <span className="min-w-0">
                           <span className="block text-[14.5px]">
                             {m.first_name} {m.last_name}
-                            <LevelIcons memberId={m.id} size={14} className="ml-1.5" />
                           </span>
                           {m.role && <span className="block text-[12.5px] text-(--mx-muted)">{m.role}</span>}
                         </span>

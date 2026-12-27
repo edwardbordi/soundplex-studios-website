@@ -210,10 +210,9 @@ Each member has one membership level, like **Founding member**, **Plex Collectiv
 
 ## What members see
 
-- A small colored badge right after the member's name: in the directory, on member cards and profiles, in messages and in Who's here.
-- Tapping the badge on a card or profile shows the level's name. For a permanent level it adds the date, like "Founding member since Mar 2019".
-- The ring around the member's photo takes their level's color.
-- Members never see fees, and badges don't show on the public website.
+- A small round mark in the level's color right after the member's name, on their member card and their full profile. Everywhere else (lists, messages, Who's here), the ring around their photo takes the level's color instead.
+- Tapping the mark shows the level's name and the year, like "Founding member · since 2019".
+- Members never see fees, and the marks don't show on the public website.
 
 ## Set up your levels
 

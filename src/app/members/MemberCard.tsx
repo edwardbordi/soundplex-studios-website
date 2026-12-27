@@ -86,7 +86,7 @@ export default function MemberCard({
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-[family-name:var(--font-poppins)] text-[19px] font-medium leading-tight text-(--mx-text)">
             {name}
-            <LevelIcons memberId={m.id} tappable />
+            <LevelIcons memberId={m.id} size={15} tappable />
             {you && <span className="rounded-[3px] bg-(--mx-hover) px-1.5 py-px text-[11px] uppercase tracking-wider text-(--mx-muted)">You</span>}
           </p>
           {role && <p className="mt-1 text-[14px] leading-snug text-(--mx-gold-text)">{role}</p>}
