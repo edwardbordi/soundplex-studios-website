@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { roomOf, ticketsLeft, type VenueEvent } from "../../../lib/venue/data";
-import { pushFeed, useFeed, type FeedItem } from "../../../lib/venue/feed";
+import { pushFeed, useFeed, type FeedItem, type LiveActivity } from "../../../lib/venue/feed";
 import { useVenueSession } from "../../../lib/venue/session";
 
 /**
@@ -15,7 +15,8 @@ import { useVenueSession } from "../../../lib/venue/session";
  * handle to move it, minimise to a dot, or close it. What it shows depends on who's looking:
  *   members → members checking in / on their way / heading out (full name + photo), plus events
  *   everyone → tickets being bought (first name + last initial) and shows starting soon
- * Everything is simulated; nothing is real or sent.
+ * With the sample calendar it is simulated. With the real calendars it shows only to signed-in
+ * members, on real data: members' check-ins come from MemberPresenceFeed (Ed, 2026-12-27).
  */
 
 const GOLD = "#d4a030";
@@ -30,14 +31,24 @@ type Pos = { left: number; bottom: number };
 
 const ago = (t: number) => {
   const s = Math.round((Date.now() - t) / 1000);
-  return s < 45 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : "earlier";
+  if (s < 45) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.round(s / 3600)} h ago`;
+  const d = Math.round(s / 86_400);
+  return d === 1 ? "yesterday" : `${d} days ago`;
 };
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+/** "got 2 tickets to Kind Kamera, Jan 10" / "RSVP'd to Open Mic, Jan 12 (party of 3)": real, from HighLevel. */
+const activityText = (a: LiveActivity) =>
+  a.kind === "ticket"
+    ? `got ${a.seats} ticket${a.seats > 1 ? "s" : ""} to ${a.title}, ${shortDate(a.startISO)}`
+    : `RSVP'd to ${a.title}, ${shortDate(a.startISO)}${a.seats > 1 ? ` (party of ${a.seats})` : ""}`;
 const until = (d: Date, now: number) => {
   const m = Math.round((d.getTime() - now) / 60_000);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 };
 
-export default function LiveFeed({ events }: { events: VenueEvent[] }) {
+export default function LiveFeed({ events, activity = [] }: { events: VenueEvent[]; activity?: LiveActivity[] }) {
   const { member } = useVenueSession();
   const all = useFeed();
   const feed = all.filter((f) => member || f.audience === "all");
@@ -72,8 +83,8 @@ export default function LiveFeed({ events }: { events: VenueEvent[] }) {
     } catch {}
   };
 
-  // Everyone: tickets selling and shows coming up. (Members' comings and goings are pushed by the
-  // calendar's "who's here" simulation.)
+  // Everyone: tickets selling and shows coming up. (Members' comings and goings are pushed by
+  // MemberPresenceFeed for real members, or the calendar's "who's here" demo without them.)
   useEffect(() => {
     let n = 0;
     const tick = () => {
@@ -86,6 +97,13 @@ export default function LiveFeed({ events }: { events: VenueEvent[] }) {
       // 2026-11-23: nothing public is sold), so this stays quiet unless a price comes back.
       const ticketed = soon.filter((e) => /\$/.test(e.price) && e.sample);
       n++;
+      // Real RSVPs and ticket purchases (Ed, 2026-12-27): every other line, cycling through the
+      // last week's, each with its real time. Keyed, so one purchase is one line in the list.
+      if (activity.length && n % 2 === 0) {
+        const a = activity[(n / 2 - 1) % activity.length];
+        pushFeed({ audience: "all", kind: "ticket", key: `act:${a.id}`, at: a.at, who: { name: a.who }, text: activityText(a) });
+        return;
+      }
       // Something to say from the first tick (it used to be mostly ticket sales, and with no
       // prices the ticker sat empty and hidden for 20s+): what's on now, what's next, coming up.
       const on = live[(n - 1) % Math.max(1, live.length)];
@@ -95,14 +113,17 @@ export default function LiveFeed({ events }: { events: VenueEvent[] }) {
         const q = 1 + Math.floor(Math.random() * 3);
         pushFeed({ audience: "all", kind: "ticket", who: { name: BUYERS[Math.floor(Math.random() * BUYERS.length)] }, text: `got ${q} ticket${q > 1 ? "s" : ""} to ${e.title}` });
       } else if (on && (n % 2 === 1 || !up)) {
-        pushFeed({ audience: "all", kind: "live", text: `${on.title} is on now in ${roomOf(on.room).name}` });
+        pushFeed({ audience: "all", kind: "live", key: `live:${on.id}`, text: `${on.title} is on now in ${roomOf(on.room).name}` });
       } else if (up) {
-        const left = ticketsLeft(up, roomOf(up.room).capacity, new Date(now));
+        // Real sign-ups: the live seat count, said only at 10 or fewer (as the Availability row).
+        const realLeft = !up.sample && up.rsvp && up.rsvp.going !== undefined ? Math.max(0, up.rsvp.capacity - up.rsvp.going) : null;
+        const left = up.sample || !up.rsvp ? ticketsLeft(up, roomOf(up.room).capacity, new Date(now)) : realLeft !== null && realLeft <= 10 ? realLeft : null;
         const when =
           up.start.getTime() - now < 36 * 3_600_000
             ? `starts in ${until(up.start, now)}`
             : `is next, ${up.start.toLocaleDateString("en-US", up.start.getTime() - now > 6 * 86_400_000 ? { weekday: "short", month: "short", day: "numeric" } : { weekday: "short" })} ${up.start.toLocaleTimeString("en-US", { hour: "numeric", minute: up.start.getMinutes() ? "2-digit" : undefined })}`;
-        pushFeed({ audience: "all", kind: "soon", text: `${up.title} ${when}${left !== null && left >= 0 ? ` · ${left} tickets left` : ""}` });
+        const unit = up.rsvp?.admission === "rsvp" ? "spots" : "tickets";
+        pushFeed({ audience: "all", kind: "soon", key: `soon:${up.id}`, text: `${up.title} ${when}${left === 0 ? " · sold out" : left !== null && left > 0 ? ` · ${left} ${left === 1 ? unit.slice(0, -1) : unit} left` : ""}` });
       }
     };
     const first = window.setTimeout(tick, 1500);
@@ -111,7 +132,7 @@ export default function LiveFeed({ events }: { events: VenueEvent[] }) {
       window.clearTimeout(first);
       window.clearInterval(t);
     };
-  }, [events]);
+  }, [events, activity]);
 
   const unread = Math.max(0, feed.length - seen);
   const latest = feed[0];
@@ -220,7 +241,8 @@ function Row({ f }: { f: FeedItem }) {
       <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-white/70">
         {f.who && <span className="font-medium text-white/90">{f.who.name} </span>}
         {f.text}
-        <span className="block text-[11px] text-white/35">{ago(f.at)}</span>
+        {/* No time on "on now" / "is next": they aren't things that happened. */}
+        {f.kind !== "soon" && f.kind !== "live" && <span className="block text-[11px] text-white/35">{ago(f.at)}</span>}
       </p>
     </div>
   );
