@@ -5,6 +5,7 @@ import { linkHref } from "../../lib/members/full-profile";
 import { isWebsite, parseSocial, socialHref, socialLabel } from "../../lib/social";
 import ContactIcons from "./ContactIcons";
 import PresenceAvatar from "./(app)/PresenceAvatar";
+import { LevelIcons } from "./LevelBadges";
 
 /**
  * A member's card, the ONE design used by both the Members directory and the "How members see
@@ -73,8 +74,9 @@ export default function MemberCard({
   const more = (m.services?.length ?? 0) - services.length;
   const showIcons = !!(m.phone?.trim() || m.contact_email?.trim() || canMessage || website);
 
+  // No overflow-hidden without the top bar: the level badge's popover may reach past a short card.
   return (
-    <div className={`flex flex-col overflow-hidden rounded-[8px] rounded-bl-none border border-[#d4a030]/30 bg-(--mx-raised) transition-colors hover:border-[#d4a030]/60 ${className}`}>
+    <div className={`flex flex-col ${topBar ? "overflow-hidden" : ""} rounded-[8px] rounded-bl-none border border-[#d4a030]/30 bg-(--mx-raised) transition-colors hover:border-[#d4a030]/60 ${className}`}>
       {topBar && <div className="h-1 bg-[#d4a030]" />}
       {/* Everything left-aligned (Ed, 2026-12-22): the photo beside the name, every section on one edge. */}
       <div className="flex items-center gap-4 p-6">
@@ -84,6 +86,7 @@ export default function MemberCard({
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-[family-name:var(--font-poppins)] text-[19px] font-medium leading-tight text-(--mx-text)">
             {name}
+            <LevelIcons memberId={m.id} tappable />
             {you && <span className="rounded-[3px] bg-(--mx-hover) px-1.5 py-px text-[11px] uppercase tracking-wider text-(--mx-muted)">You</span>}
           </p>
           {role && <p className="mt-1 text-[14px] leading-snug text-(--mx-gold-text)">{role}</p>}

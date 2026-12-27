@@ -4,6 +4,8 @@ import { listMembers, listRoster, referralReport } from "@/lib/members/admin-act
 import CollectiveTabs, { type CollectiveView } from "./CollectiveTabs";
 import MembersManager from "./MembersManager";
 import ReferralReport from "./ReferralReport";
+import LevelsTab from "./LevelsTab";
+import { listLevels } from "@/lib/members/level-actions";
 import WallOrderTab from "./WallOrderTab";
 
 /**
@@ -21,7 +23,18 @@ const HEADER = {
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   await studio.requireAdmin();
   const { view: raw } = await searchParams;
-  const view: CollectiveView = raw === "wall" || raw === "referrals" ? raw : "members";
+  const view: CollectiveView = raw === "wall" || raw === "referrals" || raw === "levels" ? raw : "members";
+
+  if (view === "levels") {
+    const res = await listLevels();
+    return (
+      <>
+        <PageHeader {...HEADER} />
+        <CollectiveTabs view={view} />
+        <LevelsTab initial={res.ok ? res.levels : []} error={res.ok ? null : res.error === "not-configured" ? "The members database isn’t connected yet." : res.error} />
+      </>
+    );
+  }
 
   if (view === "referrals") {
     const res = await referralReport();
@@ -45,7 +58,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const [res, roster] = await Promise.all([listMembers(), listRoster()]);
+  const [res, roster, lv] = await Promise.all([listMembers(), listRoster(), listLevels()]);
   return (
     <MembersManager
       initial={res.ok ? res.members : []}
@@ -53,6 +66,8 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
       loadError={res.ok || res.error === "not-configured" ? null : res.error}
       roster={roster.ok ? roster.rows : []}
       rosterError={roster.ok ? null : roster.error}
+      levels={lv.ok ? lv.levels : []}
+      assignments={lv.ok ? lv.assignments : []}
       tabs
     />
   );

@@ -7,6 +7,7 @@ import { isWebsite, parseSocial, socialHref, socialLabel } from "../../../../../
 import { EYEBROW, PANEL } from "../../shared";
 import ProfileActions from "./ProfileActions";
 import ProfileAsks from "./ProfileAsks";
+import { LevelIcons } from "../../../LevelBadges";
 
 /**
  * /members/directory/[id] — one member's full profile (Ed, 2026-12-22, borrowed from the Realiiz
@@ -73,7 +74,10 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
           <span className="grid h-24 w-24 shrink-0 place-items-center rounded-full border-2 border-[#d4a030] bg-(--mx-raised) text-[28px] font-medium text-(--mx-muted)">{initials.toUpperCase()}</span>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="font-[family-name:var(--font-poppins)] text-[28px] font-medium leading-tight tracking-tight sm:text-[32px]">{name}</h1>
+          <h1 className="flex flex-wrap items-center gap-2.5 font-[family-name:var(--font-poppins)] text-[28px] font-medium leading-tight tracking-tight sm:text-[32px]">
+            {name}
+            <LevelIcons memberId={id} size={20} tappable />
+          </h1>
           {role && <p className="mt-1 text-[15.5px] text-(--mx-gold-text)">{role}</p>}
           {str(r.bio) && <p className="mt-2 text-[15px] text-(--mx-muted)">{str(r.bio)}</p>}
         </div>

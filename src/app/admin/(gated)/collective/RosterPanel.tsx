@@ -6,6 +6,7 @@ import { importRoster, inviteFromRoster, inviteLinks, refreshMembersPage, remove
 import { parseMemberCsv, type ParsedMember } from "@/lib/members/csv";
 import { formatPhone } from "@/lib/phone";
 import RowMenu from "./RowMenu";
+import Check from "./Check";
 
 /**
  * Studio → Members: the imported list (Ed, 2026-12-22). Load everyone from a CSV first (no emails,
@@ -83,7 +84,7 @@ export default function RosterPanel({
     const chosen = preview.filter((p) => p.pick);
     if (!chosen.length) return setFileNote("Tick at least one person.");
     setBusy(true);
-    const res = await importRoster(chosen.map(({ first_name, last_name, email, phone, business }) => ({ first_name, last_name, email, phone, business })));
+    const res = await importRoster(chosen.map(({ first_name, last_name, email, phone, business, levels }) => ({ first_name, last_name, email, phone, business, levels })));
     setBusy(false);
     if (!res.ok) return setFileNote(res.error);
     setFileNote(null);
@@ -399,30 +400,5 @@ export default function RosterPanel({
         </div>
       )}
     </>
-  );
-}
-
-/**
- * A checkbox drawn from Studio's own colors (Ed, 2026-12-22: the browser's native one stayed dark
- * in light mode). Empty = the surface with a border; ticked = the accent with a white tick.
- */
-function Check({ checked, onChange, disabled, label }: { checked: boolean; onChange: () => void; disabled?: boolean; label: string }) {
-  return (
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={onChange}
-      disabled={disabled}
-      aria-label={label}
-      className="m-0 block h-[18px] w-[18px] cursor-pointer appearance-none rounded-[4px] border bg-center bg-no-repeat align-middle transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-      style={{
-        borderColor: checked ? "var(--signal)" : "var(--border)",
-        backgroundColor: checked ? "var(--signal)" : "var(--surface-1)",
-        backgroundImage: checked
-          ? "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")"
-          : "none",
-        backgroundSize: "14px",
-      }}
-    />
   );
 }

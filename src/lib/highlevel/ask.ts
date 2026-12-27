@@ -51,7 +51,7 @@ export function roomCalendars(): Record<string, string> {
   }
 }
 
-export async function hl(path: string, init: { method?: "GET" | "POST" | "PUT"; body?: Json; version?: string } = {}): Promise<{ ok: boolean; status: number; json: Json }> {
+export async function hl(path: string, init: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: Json; version?: string } = {}): Promise<{ ok: boolean; status: number; json: Json }> {
   const cfg = askHighLevel();
   if (!cfg) return { ok: false, status: 0, json: {} };
   const res = await fetch(`${BASE}${path}`, {
@@ -122,6 +122,8 @@ export async function calendarOwnerId(calendarId: string): Promise<string | null
 }
 
 export const tag = (id: string, tags: string[]) => hl(`/contacts/${id}/tags`, { body: { tags } });
+/** Take tags off a contact (member levels, Ed 2026-12-27). */
+export const untag = (id: string, tags: string[]) => hl(`/contacts/${id}/tags`, { method: "DELETE", body: { tags } });
 export const note = (id: string, body: string) => hl(`/contacts/${id}/notes`, { body: { body } });
 
 export async function textGeorge(t: { firstName: string; phone: string; message: string; page: string; ip: string; at: string }): Promise<boolean> {
