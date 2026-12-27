@@ -418,7 +418,7 @@ A members-only list of who sends the most referrals that close. You’re only on
     title: "Your profile",
     summary: "What other members see about you.",
     keywords: ["profile", "photo", "portrait", "about", "services", "website"],
-    related: ["privacy", "directory"],
+    related: ["great-profile", "privacy", "directory"],
     body: `
 Your profile is how members find you and decide to reach out. A complete one, with a photo, what you offer and what you’re looking for, gets far more messages and referrals than an empty one.
 
@@ -437,6 +437,107 @@ In **Settings**, **Profile**:
 A live preview shows your card as you edit, so you see exactly what members will see.
 
 > **Example:** "What I offer: websites for local businesses, from first idea to launch. What I’m looking for: introductions to business owners planning a new site this year."
+
+For tips and examples, see **How to make a great profile**.
+`,
+  },
+  {
+    id: "great-profile",
+    section: "profile",
+    title: "How to make a great profile",
+    summary: "Simple tips that get you found, messaged and referred.",
+    keywords: ["profile", "tips", "best practices", "photo", "offers", "looking for", "services", "what you do", "great profile", "examples"],
+    related: ["profile", "directory", "referrals"],
+    body: `
+Your card in **Members** is the first thing other members see about you. A clear, complete card gets you more messages and more referrals. It takes about ten minutes. Open **Settings**, then **Profile**, and keep an eye on the live preview of your card as you go.
+
+## 1. Add a real photo
+
+Cards with a face get far more attention than cards with a letter. Use a clear, friendly photo of you, from the shoulders up, in good light. A phone photo is fine. Skip logos and group shots: members want to know who they're meeting at the Plex.
+
+## 2. Keep "What you do" short
+
+This is your title, not a sentence. Two to five words works best.
+
+- **Good:** "Wedding photographer", "Podcast producer", "Insurance agent"
+- **Too long:** "I help small businesses with marketing, branding, social media and events"
+
+Put your company in the **Business** box, and save the longer story for **About you**.
+
+## 3. Say what you offer, in one or two sentences
+
+Tell members what you can do for them, and be specific. The card shows only the first few lines, so put the most useful part first.
+
+- **Good:** "Headshots and brand photos for small businesses, done in an hour at the Plex."
+- **Too vague:** "Helping people grow."
+
+If you have a members-only deal, say so here. It's one of the most read lines on your card.
+
+## 4. Say exactly what you're looking for
+
+This is how other members send you business. Name the person or the thing you want, so members can picture someone they know.
+
+- **Good:** "Introductions to restaurant owners opening a second location this year."
+- **Too vague:** "New clients."
+
+## 5. Pick a few clear services
+
+Services are the small tags on your card, and members filter by them. Add three to six, each one a single service in a few words. Leave off dashes, symbols and long phrases.
+
+- **Good:** "Video editing", "Headshots", "Drone footage"
+- **Good:** "Bookkeeping", "Payroll", "Tax prep"
+- **Good:** "Life coaching", "Public speaking", "Drum lessons"
+- **Too many in one:** "Photo / Video / Editing / Drone"
+- **Too long:** "Full service bookkeeping and payroll for growing small businesses"
+
+## 6. Tell your story on your profile page
+
+**About you** and your **featured work** show on your full profile page, which members open when they want to know more. This is the place for the longer version. Three short paragraphs is plenty:
+
+1. **Who you help and how.** The kind of people or businesses you work with, and what you do for them.
+2. **How you got here.** How you got started, or why you love this work. One or two sentences make you memorable.
+3. **What working with you looks like.** How a project usually goes, and a result you're proud of.
+
+Write it the way you'd introduce yourself at a Plex event: friendly and in your own words. Short paragraphs are easier to read than one long block.
+
+- **Good:** "I help local restaurants and shops get great photos for their menus, websites and social media. I started shooting food for my family's bakery ten years ago and never stopped. Most shoots take one afternoon, and you get edited photos within a week. Last spring, a cafe in Collingswood doubled its online orders after we refreshed its menu photos."
+- **Too vague:** "Passionate creative with years of experience. Contact me for more info."
+- **Too long:** One big paragraph listing every job you've had since school. Members skim, so pick the parts that matter to them.
+
+For **featured work**, pick the one piece that best shows what you do: a video, a song, a portfolio page, a project or an article. Add a short line that says what it is.
+
+- **Good:** A link to a two-minute highlight reel, with "Wedding highlight film, shot at the Plex in October."
+- **Good:** A link to your latest single, with "My new song, recorded in Studio A."
+- **Too vague:** A link to your home page with no description.
+
+## 7. Make it easy to reach you
+
+Add the ways you're happy to be contacted: messages, phone, email and your website. Add the social accounts you actually use. Members can only reach you the ways you turn on.
+
+## 8. Keep it plain
+
+Type normal text. Your card shows exactly what you type, so stars around a word for bold, or hashtags and other symbols, show up on your card as stars and symbols. Use capital letters for names and normal punctuation, and read your card in the preview once before you save.
+
+- **Good:** "Wedding photographer" at "Maple Lane Studio"
+- **Good:** "Headshots and brand photos for small businesses. Members get 20% off."
+- **Too fancy:** "*Photographer* | #weddings #headshots #NJ"
+- **Too loud:** "BEST PHOTOGRAPHER IN SOUTH JERSEY!!!"
+- **Too casual:** "wedding pics, headshots, whatever u need"
+
+## Quick checklist
+
+- [x] A clear photo of you
+- [x] A short title in "What you do"
+- [x] Your business name
+- [x] One or two sentences on what you offer
+- [x] A specific "Looking for"
+- [x] Three to six services
+- [x] Your story and one featured piece of work
+- [x] The ways members can reach you
+
+> **Example of a strong card:** Photo of you smiling. "Brand photographer" at "Maple Lane Studio". **Offers:** "Headshots and brand photos for small businesses, done in an hour at the Plex. Members get 20% off." **Looking for:** "Introductions to business owners refreshing their website or launching a product."
+
+Update your profile any time your work changes. A fresh card tells members you're active and open to new connections.
 `,
   },
   {

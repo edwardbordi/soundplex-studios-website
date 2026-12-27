@@ -39,7 +39,8 @@ export default function ProfileAsks({ id, first, isMe }: { id: string; first: st
       <ul className="mt-3 space-y-3">
         {asks.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-3 border-l-[3px] border-[#d4a030] bg-(--mx-gold)/[0.06] px-4 py-3">
-            <span className="min-w-0 flex-1 text-[15.5px]">{a.body}</span>
+            {/* min-w: on a phone the buttons drop below the ask instead of squeezing it (Ed, 2026-12-27). */}
+            <span className="min-w-[13rem] flex-1 text-[15.5px]">{a.body}</span>
             {!isMe && (
               <span className="flex shrink-0 gap-2">
                 <button type="button" onClick={() => void help()} className="rounded-[4px] border border-(--mx-line-strong) px-3.5 py-2 text-[13.5px] text-(--mx-soft) hover:border-(--mx-gold) hover:text-(--mx-text)">
