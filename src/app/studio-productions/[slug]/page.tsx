@@ -24,7 +24,7 @@ import ProductionDates from "../../components/widgets/ProductionDates";
 import Availability from "../../components/widgets/Availability";
 import TicketReturn from "../../components/widgets/TicketReturn";
 import ShareLink from "../../components/widgets/ShareLink";
-import { eventJsonLd } from "../event-jsonld";
+import { eventJsonLds } from "../event-jsonld";
 
 /**
  * /studio-productions/[slug] — one production. Public ones only. A one-off shows its date; a
@@ -178,7 +178,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </article>
       </main>
       <Footer />
-      {!running && <JsonLd data={eventJsonLd(fm)} />}
+      {(!running || dates.length > 0) && eventJsonLds(fm, dates).map((d, i) => <JsonLd key={i} data={d} />)}
       <TicketReturn />
       <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Studio Productions", path: "/studio-productions" }, { name: fm.title, path: `/studio-productions/${fm.slug}` }])} />
     </>
