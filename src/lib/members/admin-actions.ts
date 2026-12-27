@@ -72,6 +72,34 @@ export async function resendInvite(id: string): Promise<MembersResult> {
   return { ok: true, message: `A fresh sign-in link is on its way to ${m.email}. It takes them to “Set up your account”.` };
 }
 
+/**
+ * An invite link for a member who was invited but hasn't set up their account yet (Ed, 2026-12-27),
+ * for George to text or send himself when the invite email didn't arrive. Uses the same links as
+ * the Waiting to join list: their row there is made (or reused) already marked invited, so the
+ * link signs them straight in to "Set up your account" (lib/members/join-actions.ts).
+ */
+export async function memberInviteLink(id: string): Promise<{ ok: true; link: string; expires: string; name: string } | { ok: false; error: string }> {
+  const session = await studio.requireAdmin();
+  if (!membersAdminConfigured()) return { ok: false, error: "The members database isn’t connected yet." };
+  const admin = membersAdmin();
+  const { data: m } = await admin.from("members").select("id, email, first_name, last_name, phone, business").eq("id", id).maybeSingle();
+  if (!m?.email) return { ok: false, error: "Couldn’t find that member." };
+  const { data: u } = await admin.auth.admin.getUserById(id);
+  if (u.user?.user_metadata?.password_set) return { ok: false, error: `${m.first_name || m.email} has already set up their account. Send a password reset instead.` };
+  const { data: row, error } = await admin
+    .from("member_roster")
+    .upsert(
+      { email: String(m.email).toLowerCase(), first_name: m.first_name ?? "", last_name: m.last_name ?? "", phone: m.phone ?? null, business: m.business ?? "", imported_by: session.user.email ?? "Studio", invited_at: new Date().toISOString(), member_id: id, last_error: null },
+      { onConflict: "email" },
+    )
+    .select("id")
+    .single();
+  if (error || !row) return { ok: false, error: error?.message ?? "Couldn’t make the link." };
+  const res = await inviteLinks([row.id as string]);
+  if (!res.ok) return res;
+  return { ok: true, link: res.links[0].link, expires: res.links[0].expires, name: (m.first_name as string) || (m.email as string) };
+}
+
 /** Send a member the "choose a new password" email (Ed, 2026-11-07). */
 export async function sendPasswordReset(id: string): Promise<MembersResult> {
   await studio.requireAdmin();
