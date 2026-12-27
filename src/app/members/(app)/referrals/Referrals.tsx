@@ -1499,7 +1499,9 @@ function Asks({ meId, me, canGive, onAnswer, flash }: { meId: string; me: Me; ca
                     <span className="inline-flex shrink-0 rounded-full border-2 border-[#d4a030] p-[2px]">
                       <Avatar photo={a.photo_url ?? ""} name={a.first_name} size={36} />
                     </span>
-                    <div className="min-w-0 flex-1">
+                    {/* min-w: on a phone the text keeps its width and the buttons drop to their own row
+                        (Ed, 2026-12-27: they squeezed the ask into a one-word column). */}
+                    <div className="min-w-[13rem] flex-1">
                       <p className="truncate text-[12.5px] text-(--mx-muted)">
                         {fullName(a.first_name, a.last_name)}
                         {[a.role, a.business].filter(Boolean).length > 0 && ` · ${[a.role, a.business].filter(Boolean).join(", ")}`} · {fmtDate(a.created_at)}
@@ -1515,7 +1517,7 @@ function Asks({ meId, me, canGive, onAnswer, flash }: { meId: string; me: Me; ca
                         )}
                       </p>
                     </div>
-                    <div className="flex shrink-0 flex-wrap gap-2">
+                    <div className="flex shrink-0 flex-wrap gap-2 max-sm:w-full max-sm:pl-[60px]">
                       <button type="button" className={btnLine} onClick={() => void help(a)}>
                         I can help
                       </button>

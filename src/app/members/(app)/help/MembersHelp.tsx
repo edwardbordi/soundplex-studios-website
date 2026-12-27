@@ -335,8 +335,27 @@ function Md({ text }: { text: string }) {
           <ul key={i} className={`${p} space-y-2`}>
             {b.items.map((it, j) => (
               <li key={j} className="flex gap-3">
-                <span className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-(--mx-gold)" aria-hidden="true" />
-                <span>{inline(it)}</span>
+                {/* A good example gets a green check, a weak one a red cross (Ed, 2026-12-27): an
+                    item that starts with "**Good:**" or "**Too …:**". Everything else, a gold dot. */}
+                {/^\*\*Good:\*\*/.test(it) ? (
+                  <svg viewBox="0 0 24 24" className="mt-[0.2em] h-[18px] w-[18px] shrink-0 text-[#4cc773]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="Good example" role="img">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                ) : /^\*\*Too [^*]+:\*\*/.test(it) ? (
+                  <svg viewBox="0 0 24 24" className="mt-[0.2em] h-[18px] w-[18px] shrink-0 text-[#e2735e]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-label="Weak example" role="img">
+                    <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+                  </svg>
+                ) : /^\[x\]\s/.test(it) ? (
+                  // A checklist item: "[x] text" (Ed, 2026-12-27), a gold check in a box.
+                  <span className="mt-[0.15em] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[4px] border border-(--mx-gold)/60 text-(--mx-gold-text)" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </svg>
+                  </span>
+                ) : (
+                  <span className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-(--mx-gold)" aria-hidden="true" />
+                )}
+                <span>{inline(it.replace(/^\[x\]\s/, ""))}</span>
               </li>
             ))}
           </ul>
