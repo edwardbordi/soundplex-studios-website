@@ -17,6 +17,7 @@ import ForwardArrow from "../ForwardArrow";
 import FilterMenu from "./FilterMenu";
 import Check from "./Check";
 import RsvpPanel from "./RsvpPanel";
+import Availability from "./Availability";
 import ShareLink from "./ShareLink";
 import CalTipLayer, { hideTip, showTip } from "./CalTip";
 
@@ -575,18 +576,18 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
             <h3 className="mt-3 font-[family-name:var(--font-poppins)] text-3xl font-semibold leading-tight tracking-tight">{title(open)}</h3>
             <dl className="mt-5 space-y-2 text-[15px]">
               <div className="flex gap-3">
-                <dt className="w-16 text-white/45">When</dt>
+                <dt className="w-24 shrink-0 text-white/45">When</dt>
                 <dd>
                   {fmtDay(open.start, now)}, {fmtRange(open)}
                 </dd>
               </div>
               <div className="flex gap-3">
-                <dt className="w-16 text-white/45">Where</dt>
+                <dt className="w-24 shrink-0 text-white/45">Where</dt>
                 <dd>{roomsName(open)}</dd>
               </div>
               {!locked(open) && open.price && (
                 <div className="flex gap-3">
-                  <dt className="w-16 text-white/45">Cost</dt>
+                  <dt className="w-24 shrink-0 text-white/45">Cost</dt>
                   <dd>
                     {member && open.sample && /\$/.test(open.price) && !open.rsvp ? (
                       <>
@@ -596,6 +597,15 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
                     ) : (
                       open.price
                     )}
+                  </dd>
+                </div>
+              )}
+              {/* How full it is, from the live seat count (Ed, 2026-12-27): see Availability.tsx. */}
+              {!locked(open) && open.rsvp && (
+                <div className="flex gap-3">
+                  <dt className="w-24 shrink-0 text-white/45">Availability</dt>
+                  <dd>
+                    <Availability e={open} />
                   </dd>
                 </div>
               )}
