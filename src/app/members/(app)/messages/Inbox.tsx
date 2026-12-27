@@ -467,6 +467,7 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
         {err && <p className="mb-2 px-1 text-[13px] text-[#e2735e]">{err}</p>}
         {canSend ? (
           <form
+            data-chat-composer
             onSubmit={send}
             className="flex items-end gap-2 rounded-[26px] border border-(--mx-line-strong) bg-(--mx-field) py-1.5 pl-5 pr-1.5 transition-colors focus-within:border-(--mx-gold)"
           >
