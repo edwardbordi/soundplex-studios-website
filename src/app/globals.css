@@ -744,6 +744,8 @@ html[data-show-needs] [data-needs][data-needs-empty] {
   padding: 20px 30px;
   font-size: 0.85rem;
 }
+/* No lift on hover (the engine's translateY): only the color changes (Ed, 2026-12-27). */
+.sw-root .sw-btn:hover { transform: none; }
 .sw-root .sw-btn--primary {
   background: var(--sw-accent);
   color: #000000;
@@ -772,6 +774,19 @@ html[data-show-needs] [data-needs][data-needs-empty] {
   border-color: rgba(212, 160, 48, 0.3);
   color: #ffffff;
 }
+/* The scene names stay hidden while you scroll, so nothing sits over the film (Ed,
+   2026-12-27). Hover the menu, or tab into it, and every name shows at once, like the
+   section menu on realiiz.com. The current scene keeps its gold dot. */
+.sw-root .sw-route .sw-route__dot.is-active .sw-route__label {
+  opacity: 0;
+  transform: translateY(-50%) translateX(6px);
+}
+.sw-root .sw-route:hover .sw-route__dot .sw-route__label,
+.sw-root .sw-route:focus-within .sw-route__dot .sw-route__label {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+.sw-root .sw-route .sw-route__dot.is-active .sw-route__label { border-color: rgba(212, 160, 48, 0.75); }
 
 /* The copy scrim is a left-to-right wash of --sw-bg; on pure black it can swallow the
    film. Pull it back so the room stays visible behind the words. */
