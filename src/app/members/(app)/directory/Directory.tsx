@@ -152,8 +152,10 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
         }
         sub={`${list.length} member${list.length === 1 ? "" : "s"}. Find a drummer, a designer, a co-host, a second set of ears.`}
         right={
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            <label className="relative block min-w-0 flex-1 sm:w-72 sm:flex-none">
+          // On a phone, search gets the whole first line and the view switch and Filters sit under it
+          // (Ed, 2026-12-27: the box was squeezed until its hint read "Search name, s").
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+            <label className="relative block min-w-0 basis-full sm:w-72 sm:flex-none sm:basis-auto">
               <span className="sr-only">Search members</span>
               <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--mx-faint)" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" />

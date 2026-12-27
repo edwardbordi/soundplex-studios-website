@@ -12,6 +12,7 @@ import { savePhoto, type PhotoKind } from "../../../../lib/members/photos";
 import { profileProgress } from "../../../../lib/members/profile";
 import { setSession } from "../../../../lib/venue/session";
 import { formatPhone } from "../../../../lib/phone";
+import CharCount, { PROFILE_LIMITS } from "../../CharCount";
 
 /**
  * /members/start — the new-member wizard (Ed, 2026-12-21). George adds just a name, email and
@@ -341,15 +342,18 @@ export default function StartWizard() {
               </label>
               <label className={label}>
                 What you do
-                <input className={input} placeholder="Producer, vocalist, brand designer…" value={f.role} onChange={(e) => set("role", e.target.value)} />
+                <input className={input} placeholder="Producer, vocalist, brand designer…" maxLength={PROFILE_LIMITS.role} value={f.role} onChange={(e) => set("role", e.target.value)} />
+                <CharCount value={f.role} max={PROFILE_LIMITS.role} />
               </label>
               <label className={label}>
                 Business
-                <input className={input} autoComplete="organization" placeholder="Your company or brand" value={f.business} onChange={(e) => set("business", e.target.value)} />
+                <input className={input} autoComplete="organization" placeholder="Your company or brand" maxLength={PROFILE_LIMITS.business} value={f.business} onChange={(e) => set("business", e.target.value)} />
+                <CharCount value={f.business} max={PROFILE_LIMITS.business} />
               </label>
               <label className={`${label} sm:col-span-2`}>
                 A line about you
-                <textarea rows={2} className={`${input} resize-y`} placeholder="Interviews South Jersey business owners upstairs in Studio A, one long conversation at a time." value={f.bio} onChange={(e) => set("bio", e.target.value)} />
+                <textarea rows={2} className={`${input} resize-y`} placeholder="Interviews South Jersey business owners upstairs in Studio A, one long conversation at a time." maxLength={PROFILE_LIMITS.bio} value={f.bio} onChange={(e) => set("bio", e.target.value)} />
+                <CharCount value={f.bio} max={PROFILE_LIMITS.bio} />
               </label>
             </div>
           </Panel>
@@ -360,11 +364,13 @@ export default function StartWizard() {
             <div className="mt-5 grid gap-5">
               <label className={label}>
                 What you can offer other members
-                <textarea rows={3} className={`${input} resize-y`} placeholder="Mixing, photography, a room full of gear…" value={f.offers} onChange={(e) => set("offers", e.target.value)} />
+                <textarea rows={3} className={`${input} resize-y`} placeholder="Mixing, photography, a room full of gear…" maxLength={PROFILE_LIMITS.offers} value={f.offers} onChange={(e) => set("offers", e.target.value)} />
+                <CharCount value={f.offers} max={PROFILE_LIMITS.offers} />
               </label>
               <label className={label}>
                 What you’re looking for
-                <textarea rows={3} className={`${input} resize-y`} placeholder="A drummer, a co-host, feedback on a pitch…" value={f.looking} onChange={(e) => set("looking", e.target.value)} />
+                <textarea rows={3} className={`${input} resize-y`} placeholder="A drummer, a co-host, feedback on a pitch…" maxLength={PROFILE_LIMITS.looking} value={f.looking} onChange={(e) => set("looking", e.target.value)} />
+                <CharCount value={f.looking} max={PROFILE_LIMITS.looking} />
               </label>
               {full && (
                 <div className={label}>

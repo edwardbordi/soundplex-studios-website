@@ -7,7 +7,7 @@ import { ROOMS, catOf, roomOf, roomsName, type VenueEvent } from "../../../lib/v
 import { useWhosHere } from "../../../lib/members/presence";
 import { setSession, useVenueSession } from "../../../lib/venue/session";
 import { Avatar } from "./MemberShell";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import ProfileNudge from "./ProfileNudge";
 import { EYEBROW, Em, PANEL, PageHead, eventTitle, fmtDay, fmtRange, isLive, rsvpIdOf, toggleRsvp, useEvents, useGoing, useNow, useRsvps } from "./shared";
 
@@ -216,7 +216,9 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
   const [confirming, setConfirming] = useState(false);
   const [sent, setSent] = useState(false);
   return (
-    <li className="flex items-center gap-4 py-3.5">
+    // On a phone the action (RSVP, Going, Room booked…) gets its own line under the details, so the
+    // details keep the width (Ed, 2026-12-27: they were squeezed into a narrow column).
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
       <div className="w-[4.5rem] shrink-0 text-center">
         <p className="text-[11px] uppercase tracking-[0.14em] text-(--mx-faint)">{e.start.toLocaleDateString("en-US", { month: "short" })}</p>
         <p className="font-[family-name:var(--font-poppins)] text-[24px] font-medium leading-none">{e.start.getDate()}</p>
@@ -226,14 +228,20 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
           {live && <span className="shrink-0 rounded-[3px] bg-[#e0559b] px-1.5 py-px text-[10.5px] font-bold uppercase tracking-wider text-white">Live</span>}
           <span className="truncate">{eventTitle(e)}</span>
         </p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-(--mx-muted)">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: cat.color }} aria-hidden="true" />
-            {fmtDay(e.start, now)}, {fmtRange(e)}
-          </span>
-          <span>· {roomsName(e)}</span>
-          {e.visibility === "members" && <span className="text-(--mx-gold-text)">· Members</span>}
-          {count !== undefined && count > 0 && <span>· {count} going</span>}
+        {/* The dots end a line, never start one: each one is glued to the part before it. */}
+        <p className="mt-0.5 text-[13px] leading-relaxed text-(--mx-muted)">
+          <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{ background: cat.color }} aria-hidden="true" />
+          {[
+            <span key="when">{`${fmtDay(e.start, now)}, ${fmtRange(e)}`}</span>,
+            <span key="room" className="whitespace-nowrap">{roomsName(e)}</span>,
+            ...(e.visibility === "members" ? [<span key="m" className="whitespace-nowrap text-(--mx-gold-text)">Members</span>] : []),
+            ...(count !== undefined && count > 0 ? [<span key="c" className="whitespace-nowrap">{count} going</span>] : []),
+          ].map((part, i, all) => (
+            <Fragment key={i}>
+              {part}
+              {i < all.length - 1 ? "\u00a0· " : ""}
+            </Fragment>
+          ))}
         </p>
         {error && <p className="mt-1 text-[12.5px] text-[#e5484d]" role="alert">{error}</p>}
         {sent && going && (
@@ -248,6 +256,7 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
           </p>
         )}
       </div>
+      <div className="w-full shrink-0 pl-[5.5rem] empty:hidden sm:w-auto sm:pl-0">
       {e.mine ? (
         // Their own room booking (Ed, 2026-12-19). No cancel here until George's policy is set.
         <span className="shrink-0 text-right text-[12.5px] leading-snug text-(--mx-soft)">
@@ -310,6 +319,7 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
           </button>
         )
       ) : null}
+      </div>
     </li>
   );
 }

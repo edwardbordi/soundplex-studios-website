@@ -73,6 +73,12 @@ const fmtDate = (iso: string) => {
 };
 
 export default function Referrals({ meId, tab, to, ask, me }: { meId: string; tab: RefTab; to: string | null; ask?: string | null; me: Me }) {
+  // On a phone the tabs scroll sideways: keep the current one in view (Ed, 2026-12-27: Settings was cut off).
+  const tabsNav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = tabsNav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && tabsNav.current && tabsNav.current.scrollWidth > tabsNav.current.clientWidth) el.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [tab]);
   const router = useRouter();
   const [refs, setRefs] = useState<Referral[] | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -156,7 +162,7 @@ export default function Referrals({ meId, tab, to, ask, me }: { meId: string; ta
         }
       />
 
-      <nav className="mb-8 flex gap-1 overflow-x-auto border-b border-(--mx-line) [scrollbar-width:none]" aria-label="Referrals">
+      <nav ref={tabsNav} className="mb-8 flex gap-0.5 overflow-x-auto border-b border-(--mx-line) [scrollbar-width:none] sm:gap-1" aria-label="Referrals">
         {TABS.map((t) => {
           const on = t.id === tab;
           const count = t.id === "received" ? received.filter((r) => r.stage === "made").length : t.id === "asks" && tab !== "asks" ? newAsks : 0;
@@ -166,7 +172,7 @@ export default function Referrals({ meId, tab, to, ask, me }: { meId: string; ta
               href={`/members/referrals?tab=${t.id}`}
               scroll={false}
               aria-current={on ? "page" : undefined}
-              className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 outline-none text-[14.5px] transition-colors sm:px-4 ${on ? "border-(--mx-gold) font-medium text-(--mx-text)" : "border-transparent text-(--mx-muted) hover:text-(--mx-text)"}`}
+              className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 py-2.5 outline-none text-[14.5px] transition-colors sm:px-4 ${on ? "border-(--mx-gold) font-medium text-(--mx-text)" : "border-transparent text-(--mx-muted) hover:text-(--mx-text)"}`}
             >
               {t.label}
               {count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-(--mx-gold) px-1.5 text-[11px] font-bold text-[#141414]">{count}</span>}
@@ -1010,7 +1016,8 @@ function RefCard({ r, open, onToggle, onChange, flash }: { r: Referral; open: bo
                         placeholder="0"
                       />
                     </div>
-                    <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-[6px] border border-(--mx-line) bg-(--mx-panel-solid) p-1 text-[12.5px]" role="radiogroup" aria-label="Who sees the value">
+                    {/* One column on a phone, so "Me and George" and "Count in totals" are never cut short (Ed, 2026-12-27). */}
+                    <div className="mt-2.5 grid grid-cols-1 gap-1 rounded-[6px] border border-(--mx-line) bg-(--mx-panel-solid) p-1 text-[12.5px] sm:grid-cols-3" role="radiogroup" aria-label="Who sees the value">
                       {(
                         [
                           ["private", "Just me"],
@@ -1028,7 +1035,7 @@ function RefCard({ r, open, onToggle, onChange, flash }: { r: Referral; open: bo
                             setVis(id);
                             void saveValue(id);
                           }}
-                          className={`truncate rounded-[4px] px-1.5 py-1.5 outline-none transition-colors ${vis === id ? "bg-(--mx-gold)/15 font-medium text-(--mx-gold-text)" : "text-(--mx-muted) hover:text-(--mx-text)"}`}
+                          className={`rounded-[4px] px-1.5 py-1.5 leading-tight outline-none transition-colors ${vis === id ? "bg-(--mx-gold)/15 font-medium text-(--mx-gold-text)" : "text-(--mx-muted) hover:text-(--mx-text)"}`}
                         >
                           {text}
                         </button>
@@ -1281,7 +1288,7 @@ function MakeReferral({ preset, onClose, onSent }: { preset: { to?: string | nul
 // Your asks first, with how each is doing; then the Collective's, to answer (Ed, 2026-12-25).
 const ASK_IDEAS = ["Looking for a videographer for a short promo shoot", "Looking for a bookkeeper who works with small businesses", "Looking for a venue contact for a 100-person event"];
 
-/** A small "more" menu for one of your asks: Edit, Found someone. */
+/** A small "more" menu for one of your asks: Edit, Close ask (Ed, 2026-12-27: was "Found someone", which didn't fit closing a duplicate). */
 function AskMenu({ onEdit, onFound }: { onEdit: () => void; onFound: () => void }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -1304,7 +1311,7 @@ function AskMenu({ onEdit, onFound }: { onEdit: () => void; onFound: () => void 
             Edit
           </button>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onFound(); }} className="block w-full px-3.5 py-2 text-left text-[14px] hover:bg-(--mx-hover)">
-            Found someone
+            Close ask
           </button>
         </div>
       )}
@@ -1539,9 +1546,10 @@ function Asks({ meId, me, canGive, onAnswer, flash }: { meId: string; me: Me; ca
               <ul className={`${PANEL} mt-3 divide-y divide-(--mx-line)`}>
                 {board.mineOld.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-                    <span className="min-w-0 flex-1 text-[14.5px] text-(--mx-soft)">{a.body}</span>
+                    {/* min-w: on a phone the status and Ask again drop under the text (Ed, 2026-12-27). */}
+                    <span className="min-w-[13rem] flex-1 text-[14.5px] text-(--mx-soft)">{a.body}</span>
                     <span className="text-[12.5px] text-(--mx-faint)">
-                      {a.closed_at ? "Found someone" : "Closed after 30 days"}
+                      {a.closed_at ? "Closed" : "Closed after 30 days"}
                       {a.answers > 0 ? ` · ${a.answers} referral${a.answers === 1 ? "" : "s"}` : ""}
                     </span>
                     <button type="button" className={btnLine} onClick={() => act(reopenAsk(a.id), "Back on the board for another 30 days.")}>
