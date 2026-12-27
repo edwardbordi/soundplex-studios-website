@@ -235,7 +235,7 @@ On the **Members** tab, the **Level** column shows each member's level, the year
 - **Renewal date:** for a monthly or yearly level, set the date it renews. Leave it empty and it keeps the current date, or starts a month or a year from today.
 - **Member since:** set this to backdate someone who was a member before the site. It's the date members see on the badge. It can't be in the future.
 - **Several at once:** tick the members on the left, pick a level in the bar that appears, then press **Give level** or **Take it off**. Giving a level replaces the one each of them had.
-- **New members:** pick their level on the **Invite member** form. An imported list can carry a **Level** column too, like "Founding member". The level is given when the person is invited. If a row names more than one, the highest is used.
+- **New members:** pick their level on the **Invite member** form. Press **Send invite** and choose **Send invite email** (the site emails them) or **Create invite link** (no email: you get their link to text or send yourself, and they wait on the **Waiting to join** list until they open it). An imported list can carry a **Level** column too, like "Founding member". The level is given when the person is invited. If a row names more than one, the highest is used.
 - **Finding members:** the **All levels** menu above the list shows just the members with one level, or those with **No level**.
 
 ## HighLevel

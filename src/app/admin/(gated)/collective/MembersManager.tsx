@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, useCallback, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Button, Card, EmptyState, PageHeader, StatusPill } from "@realiizlabs/admin/shell";
-import { inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
+import { inviteByLink, inviteMember, removeMember, resendInvite, reviewWall, sendPasswordReset, setMemberStatus, type AdminMember, type RosterRow } from "@/lib/members/admin-actions";
 import RosterPanel from "./RosterPanel";
 import RowMenu from "./RowMenu";
 import CollectiveTabs from "./CollectiveTabs";
@@ -12,9 +12,25 @@ import type { Level, LevelAssignment } from "@/lib/members/levels";
 import Check from "./Check";
 import Dropdown from "./Dropdown";
 import LevelChip from "./LevelChip";
+import ColumnPicker from "./ColumnPicker";
+import InviteButton, { type InviteMode } from "./InviteButton";
 import { formatPhone } from "@/lib/phone";
 
 type MemberRow = AdminMember;
+
+/** The columns George can show or hide (Ed, 2026-12-27), remembered on this computer. */
+type Col = "level" | "since" | "renews" | "invited" | "status" | "wall";
+const COLS: { key: Col; label: string }[] = [
+  { key: "level", label: "Level" },
+  { key: "since", label: "Member since" },
+  { key: "renews", label: "Renews" },
+  { key: "invited", label: "Invited" },
+  { key: "status", label: "Status" },
+  { key: "wall", label: "Public wall" },
+];
+/** Shown until George picks his own (Ed, 2026-12-27): member, level, since and status. */
+const DEFAULT_COLS: Col[] = ["level", "since", "status"];
+const COLS_KEY = "sp-studio-member-cols-v2";
 
 /**
  * The Members screen inside Studio, built from Studio's own pieces (PageHeader, Tabs, the
@@ -58,6 +74,11 @@ export default function MembersManager({
   const [waiting, setWaiting] = useState(roster.length);
   const onCount = useCallback((n: number) => setWaiting(n), []);
   const [inviting, setInviting] = useState(false);
+  // Invite by link (Ed, 2026-12-27): which way the form sends, and the link it made.
+  const inviteForm = useRef<HTMLFormElement>(null);
+  const inviteMode = useRef<InviteMode>("email");
+  const [madeLink, setMadeLink] = useState<{ link: string; expires: string; name: string } | null>(null);
+  const [copied, setCopied] = useState(false);
   const [importing, setImporting] = useState(false);
   // ── Member levels (Ed, 2026-12-27) ──
   const [assigns, setAssigns] = useState(assignments);
@@ -67,6 +88,30 @@ export default function MembersManager({
   const [inviteLevel, setInviteLevel] = useState<string>("");
   /** The member whose level is open for editing: the chosen level ("" = none) and its renewal date. */
   const [editing, setEditing] = useState<{ id: string; level: string; date: string; since: string } | null>(null);
+  const [cols, setCols] = useState<Set<Col>>(() => new Set(DEFAULT_COLS));
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COLS_KEY) ?? "null");
+      if (Array.isArray(saved)) queueMicrotask(() => setCols(new Set(saved.filter((k: string) => COLS.some((c) => c.key === k)) as Col[])));
+    } catch {
+      /* the defaults */
+    }
+  }, []);
+  const toggleCol = (k: Col) =>
+    setCols((cur) => {
+      const n = new Set(cur);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      try {
+        localStorage.setItem(COLS_KEY, JSON.stringify([...n]));
+      } catch {
+        /* this visit only */
+      }
+      return n;
+    });
+  // Level columns only when levels exist.
+  const has = (k: Col) => cols.has(k) && (levels.length > 0 || !["level", "since", "renews"].includes(k));
+  const colCount = (levels.length > 0 ? 1 : 0) + 1 + COLS.filter((c) => has(c.key)).length + 1;
   const levelById = new Map(levels.map((l) => [l.id, l]));
   const levelsOf = (id: string) =>
     assigns
@@ -99,6 +144,18 @@ export default function MembersManager({
 
   const invite = (form: HTMLFormElement) => {
     const data = new FormData(form);
+    if (inviteMode.current === "link") {
+      start(async () => {
+        const res = await inviteByLink(data);
+        if (!res.ok) return setMsg({ ok: false, text: res.error });
+        setMsg(null);
+        setCopied(false);
+        setMadeLink({ link: res.link, expires: res.expires, name: res.name });
+        form.reset();
+        setInviteLevel("");
+      });
+      return;
+    }
     start(async () => {
       const res = await inviteMember(data);
       setMsg(res.ok ? { ok: true, text: res.message ?? "Invite sent." } : { ok: false, text: res.error });
@@ -209,6 +266,7 @@ export default function MembersManager({
 
       {inviting && (
         <form
+          ref={inviteForm}
           className="mb-6"
           onSubmit={(e) => {
             e.preventDefault();
@@ -261,11 +319,43 @@ export default function MembersManager({
                 {inviteLevel && <input type="hidden" name="level_ids" value={inviteLevel} />}
               </div>
             )}
+            {madeLink && (
+              <div className="mt-4 rounded-[8px] border p-4" style={{ borderColor: "var(--signal)", background: "var(--surface-2)" }}>
+                <p className="text-sm" style={{ color: "var(--text-primary)" }}>
+                  {madeLink.name}&apos;s invite link is ready. Send it to them by text or from your own email. They&apos;re on the <strong>Waiting to join</strong> list until they open it.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <input readOnly value={madeLink.link} className="acct-input" style={{ flex: "1 1 320px", fontFamily: "var(--rz-font-mono)", fontSize: ".8rem" }} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(madeLink.link);
+                        setCopied(true);
+                      } catch {
+                        setCopied(false);
+                      }
+                    }}
+                  >
+                    {copied ? "Copied" : "Copy link"}
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => window.location.reload()}>Done</Button>
+                </div>
+                <p className="mt-2 text-[12.5px]" style={{ color: "var(--text-muted)" }}>
+                  It works for that one person until {new Date(madeLink.expires).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. You can copy it again later from the Waiting to join list.
+                </p>
+              </div>
+            )}
             <div className="mt-4 flex items-center gap-3">
-              <Button type="submit" variant="primary" disabled={pending}>
-                {pending ? "Sending…" : "Send invite"}
-              </Button>
-              <span className="text-sm" style={{ color: "var(--text-muted)" }}>Just the basics. They’ll get an email to choose a password, then a short welcome walks them through their profile.</span>
+              <InviteButton
+                pending={pending}
+                onPick={(mode) => {
+                  inviteMode.current = mode;
+                  inviteForm.current?.requestSubmit();
+                }}
+              />
+              <span className="text-sm" style={{ color: "var(--text-muted)" }}>Just the basics. Email them an invite, or make a link to send yourself. Either way they choose a password, then a short welcome walks them through their profile.</span>
             </div>
           </Card>
         </form>
@@ -314,6 +404,11 @@ export default function MembersManager({
             onChange={setLevelFilter}
             options={[{ value: "all", label: "All levels" }, ...levels.map((l) => ({ value: l.id, label: l.name })), { value: "none", label: "No level" }]}
           />
+        )}
+        {filter !== "waiting" && (
+          <span style={{ marginLeft: "auto" }}>
+            <ColumnPicker columns={levels.length ? COLS : COLS.filter((c) => !["level", "since", "renews"].includes(c.key))} shown={cols} onToggle={toggleCol} />
+          </span>
         )}
       </div>
 
@@ -397,17 +492,19 @@ export default function MembersManager({
                     </th>
                   )}
                   <th>Member</th>
-                  {levels.length > 0 && <th>Level</th>}
-                  <th className="rz-fit">Invited</th>
-                  <th className="rz-fit">Status</th>
-                  <th className="rz-fit">Public wall</th>
+                  {has("level") && <th className="rz-fit">Level</th>}
+                  {has("since") && <th className="rz-fit">Since</th>}
+                  {has("renews") && <th className="rz-fit">Renews</th>}
+                  {has("invited") && <th className="rz-fit">Invited</th>}
+                  {has("status") && <th className="rz-fit">Status</th>}
+                  {has("wall") && <th className="rz-fit">Public wall</th>}
                   <th className="rz-fit" />
                 </tr>
               </thead>
               <tbody>
                 {shown.length === 0 ? (
                   <tr>
-                    <td colSpan={levels.length > 0 ? 7 : 5} className="rz-muted">Nobody matches that.</td>
+                    <td colSpan={colCount} className="rz-muted">Nobody matches that.</td>
                   </tr>
                 ) : (
                   shown.map((m) => (
@@ -427,25 +524,27 @@ export default function MembersManager({
                         {(m.role || m.business) && <span className="rz-muted"> · {[m.role, m.business].filter(Boolean).join(", ")}</span>}
                         <div className="rz-muted rz-slug">{m.email}</div>
                       </td>
-                      {levels.length > 0 && (
-                        <td>
-                          {levelsOf(m.id).length ? (
-                            <span className="flex flex-col gap-1">
-                              {levelsOf(m.id).map(({ a, l }) => (
-                                <span key={l.id} className="inline-flex items-center gap-2">
-                                  <LevelChip level={l} />
-                                  <span className="rz-muted whitespace-nowrap text-[11.5px]">since {a.since.slice(0, 4)}{a.renews_on ? ` · renews ${fmtDate(a.renews_on)}` : ""}</span>
-                                </span>
-                              ))}
-                            </span>
+                      {has("level") && (
+                        <td className="rz-fit">
+                          {levelsOf(m.id)[0] ? (
+                            <LevelChip level={levelsOf(m.id)[0].l} />
                           ) : (
                             <button type="button" className="text-[12.5px] underline" style={{ color: "var(--text-muted)" }} onClick={() => openLevels(m)}>Set level</button>
                           )}
                         </td>
                       )}
-                      <td className="rz-muted rz-fit" title={m.invited_by ? `Invited by ${m.invited_by}` : undefined}>
-                        {fmtDate(m.created_at)}
-                      </td>
+                      {has("since") && <td className="rz-muted rz-fit">{levelsOf(m.id)[0]?.a.since.slice(0, 4) ?? ""}</td>}
+                      {has("renews") && (
+                        <td className="rz-muted rz-fit">
+                          {levelsOf(m.id)[0] ? (levelsOf(m.id)[0].a.renews_on ? fmtDate(levelsOf(m.id)[0].a.renews_on as string) : levelsOf(m.id)[0].l.renewal === "permanent" ? "Permanent" : "") : ""}
+                        </td>
+                      )}
+                      {has("invited") && (
+                        <td className="rz-muted rz-fit" title={m.invited_by ? `Invited by ${m.invited_by}` : undefined}>
+                          {fmtDate(m.created_at)}
+                        </td>
+                      )}
+                      {has("status") && (
                       <td className="rz-fit">
                         {m.status !== "active" ? (
                           <StatusPill tone="neutral">Paused</StatusPill>
@@ -457,6 +556,8 @@ export default function MembersManager({
                           <StatusPill tone="up">Profile complete</StatusPill>
                         )}
                       </td>
+                      )}
+                      {has("wall") && (
                       <td className="rz-fit">
                         {/* One switch (Ed, 2026-12-23: the pill plus "Take off" was cramped). On = shown on the
                             public wall. Only someone who asked for it in their profile can be switched on. */}
@@ -474,6 +575,7 @@ export default function MembersManager({
                           {!m.on_wall && <span className="rz-muted text-[12px]">Not asked</span>}
                         </label>
                       </td>
+                      )}
                       <td className="rz-fit">
                         <RowMenu
                           label={`Actions for ${fullName(m)}`}
@@ -493,7 +595,7 @@ export default function MembersManager({
                     </tr>
                     {editing?.id === m.id && (
                       <tr>
-                        <td colSpan={7} style={{ background: "var(--surface-2)" }}>
+                        <td colSpan={colCount} style={{ background: "var(--surface-2)" }}>
                           <p className="mb-2 text-[12.5px]" style={{ color: "var(--text-secondary)" }}>Level for {fullName(m)} <span style={{ color: "var(--text-muted)" }}>(each level includes everything below it)</span></p>
                           <div className="flex flex-col gap-2" role="radiogroup" aria-label={`Level for ${fullName(m)}`}>
                             {[...levels.map((l) => ({ id: l.id, l })), { id: "", l: null as Level | null }].map(({ id, l }) => {

@@ -107,6 +107,45 @@ export async function inviteMember(form: FormData): Promise<MembersResult> {
   return res.ok ? { ok: true, message: res.message } : res;
 }
 
+/**
+ * Invite by link instead of email (Ed, 2026-12-27): the same form as "Invite member", but nothing
+ * is emailed. The person goes on the "Waiting to join" list (with their level), and George gets
+ * their own invite link to send himself. They join when they open it (lib/members/join-actions.ts).
+ */
+export async function inviteByLink(form: FormData): Promise<{ ok: true; link: string; expires: string; name: string } | { ok: false; error: string }> {
+  const session = await studio.requireAdmin();
+  if (!membersAdminConfigured()) return { ok: false, error: "The members database isn’t connected yet." };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const first = String(form.get("first_name") ?? "").trim().slice(0, 60);
+  const last = String(form.get("last_name") ?? "").trim().slice(0, 60);
+  const phone = formatPhone(String(form.get("phone") ?? "")) || null;
+  const business = String(form.get("business") ?? "").trim().slice(0, 120);
+  if (!EMAIL_RE.test(email)) return { ok: false, error: "That email doesn’t look right." };
+  if (!first) return { ok: false, error: "Add their first name." };
+  const admin = membersAdmin();
+
+  const { data: member } = await admin.from("members").select("id").eq("email", email).maybeSingle();
+  if (member) return { ok: false, error: `${email} is already a member. To help them sign in, use Send password reset in their row’s menu.` };
+
+  // Their level goes with them, by name (the list stores names, as an imported file does).
+  const levelId = String(form.get("level_ids") ?? "");
+  let levels = "";
+  if (levelId) {
+    const { data: lv } = await admin.from("member_levels").select("name").eq("id", levelId).maybeSingle();
+    levels = (lv?.name as string | undefined) ?? "";
+  }
+  const row = { email, first_name: first, last_name: last, phone, business, imported_by: session.user.email ?? "Studio", last_error: null, invited_at: null, member_id: null };
+  let { data: saved, error } = await admin.from("member_roster").upsert({ ...row, levels }, { onConflict: "email" }).select("id").single();
+  if (error && /levels/.test(error.message)) ({ data: saved, error } = await admin.from("member_roster").upsert(row, { onConflict: "email" }).select("id").single());
+  if (error || !saved) return { ok: false, error: error?.message ?? "Couldn’t add them to the list." };
+
+  const res = await inviteLinks([saved.id as string]);
+  revalidatePath("/admin/collective");
+  if (!res.ok) return res;
+  const l = res.links[0];
+  return { ok: true, link: l.link, expires: l.expires, name: first };
+}
+
 // ── The imported list: people waiting to be invited (Ed, 2026-12-22) ─────────────────────────
 
 /** One person on the "not invited yet" list. */
