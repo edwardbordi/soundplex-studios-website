@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card, StatusPill } from "@realiizlabs/admin/shell";
 import { importRoster, inviteFromRoster, inviteLinks, refreshMembersPage, removeFromRoster, type RosterRow } from "@/lib/members/admin-actions";
 import { parseMemberCsv, type ParsedMember } from "@/lib/members/csv";
@@ -25,12 +25,18 @@ export default function RosterPanel({
   initial,
   rosterError,
   memberEmails,
+  showList,
+  onCount,
 }: {
   importing: boolean;
   onCloseImport: () => void;
   initial: RosterRow[];
   rosterError: string | null;
   memberEmails: string[];
+  /** Studio's "Waiting to join" filter (Ed, 2026-12-25): true shows the list open, false hides it. Unset keeps the collapsible card. */
+  showList?: boolean;
+  /** Tells the page how many are waiting, for the filter's count. */
+  onCount?: (n: number) => void;
 }) {
   const [rows, setRows] = useState(initial);
   const [preview, setPreview] = useState<Preview[] | null>(null);
@@ -43,6 +49,9 @@ export default function RosterPanel({
   const [errors, setErrors] = useState<Record<string, string>>(Object.fromEntries(initial.filter((r) => r.last_error).map((r) => [r.id, r.last_error as string])));
   const [linked, setLinked] = useState<Set<string>>(new Set(initial.filter((r) => r.invite_expires_at && new Date(r.invite_expires_at) > new Date()).map((r) => r.id)));
   const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    onCount?.(rows.length);
+  }, [rows.length, onCount]);
   const stop = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -274,10 +283,17 @@ export default function RosterPanel({
         </p>
       )}
 
-      {rows.length > 0 && (
+      {showList && rows.length === 0 && (
+        <p className="text-sm" style={muted}>
+          No one is waiting. Use Import list to add people who haven’t joined yet.
+        </p>
+      )}
+      {rows.length > 0 && showList !== false && (
         <div className="mb-6">
           <Card>
-            {/* Collapsible (Ed, 2026-12-22): closed, it's one line, so the member list isn't pushed far down. */}
+            {/* Collapsible (Ed, 2026-12-22): closed, it's one line, so the member list isn't pushed far down.
+                Under Studio's "Waiting to join" filter it's simply open, with no header (2026-12-25). */}
+            {showList === undefined && (
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
@@ -294,9 +310,10 @@ export default function RosterPanel({
                 </svg>
               </span>
             </button>
-            {(open || progress) && (
+            )}
+            {(open || showList || progress) && (
             <>
-            <p className="mb-4 mt-2 text-sm" style={muted}>
+            <p className={`mb-4 text-sm ${showList ? "" : "mt-2"}`} style={muted}>
               Imported and waiting. Send the invite email from here, or copy each person’s own invite link and send it yourself from your usual email. A link works for that one person, for two weeks. Either way, they choose a password, then the welcome wizard walks them through their profile.
             </p>
             <div className="mb-3 flex flex-wrap items-center gap-3">

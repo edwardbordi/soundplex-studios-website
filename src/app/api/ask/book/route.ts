@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isAllowedOrigin } from "../../../../lib/api-guard";
 import { checkEmail } from "../../../../lib/email";
-import { book, roomCalendars } from "../../../../lib/highlevel/ask";
+import { book, roomCalendars, tourCalendarId } from "../../../../lib/highlevel/ask";
 import { currentMember } from "../../../../lib/members/server";
 import { getAllRooms } from "../../../../lib/rooms/rooms";
 
@@ -32,6 +32,8 @@ const Body = RoomPart.extend({
   note: z.string().trim().max(600).default(""),
   page: z.string().max(300).default("/"),
   typoConfirmed: z.boolean().default(false),
+  /** A tour from the page's own calendar (Contact, thank-you): the tour calendar, tagged as a tour. */
+  tour: z.boolean().default(false),
   fax: z.string().max(0).optional(), // honeypot
 });
 
@@ -96,7 +98,7 @@ export async function POST(request: Request) {
 
   const fwd = request.headers.get("x-forwarded-for");
   const ip = fwd ? fwd.split(",")[0].trim() : (request.headers.get("x-real-ip") ?? "unknown");
-  const r = await book({ ...b, ip, at: new Date().toISOString() });
+  const r = await book({ ...b, ...(b.tour ? { calendarId: tourCalendarId() } : {}), ip, at: new Date().toISOString() });
   if (r.ok) return Response.json({ ok: true });
   return Response.json({
     ok: false,

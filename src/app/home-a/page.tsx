@@ -3,10 +3,9 @@ import { buildPageMetadata } from "../../lib/seo";
 import { SITE_NAME, SITE_DESCRIPTION } from "../../lib/site-config";
 
 /**
- * PREVIEW ONLY (Ed, 2026-10-29): home version A, where the room fills on its own. The default
- * home (/) is version B, filling as you scroll. George flips between them with the Preview
- * switch. Not indexed, not in the sitemap. Once a version is picked: delete this route and the
- * loser in HomeView, and empty PREVIEW_VARIANTS in site-config.
+ * PREVIEW ONLY (Ed, 2026-12-25): the previous home page, kept to switch back to: the door, the
+ * walk in, and it ends on the empty room ("This is where ideas are born."). The home page (/) now
+ * goes on to the full room. Not indexed, not in the sitemap.
  */
 export const metadata = buildPageMetadata({
   title: `${SITE_NAME} — Recording, Podcast & Video Production Studios in Pennsauken, NJ`,
@@ -16,6 +15,7 @@ export const metadata = buildPageMetadata({
   noindex: true,
 });
 
-export default function HomeA() {
-  return <HomeView hero="fill" />;
+export default async function HomeA({ searchParams }: { searchParams: Promise<{ night?: string }> }) {
+  const { night } = await searchParams;
+  return <HomeView hero="flythrough" night={night} />;
 }

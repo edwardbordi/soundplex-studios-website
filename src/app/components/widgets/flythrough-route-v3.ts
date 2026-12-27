@@ -95,7 +95,7 @@ const ALL_SCENES: RouteState[] = [
     scroll: 1.4,
     eyebrow: "The walk in",
     title: "You\u2019ll feel it *before you\u2019ve said a word.*",
-    body: "Every wall is covered in people who made something. Some of them stood in this very room.",
+    body: "Musicians, business owners, artists and creators, all under one roof. You\u2019ll know you\u2019re in the right place.",
   },
   {
     id: "early",
@@ -110,7 +110,7 @@ const ALL_SCENES: RouteState[] = [
     title: "This is where *ideas are born.*",
     // v3 ends here, on the empty room: the line speaks to what's on screen, the walls and
     // their art (which has hotspots), not to people who aren't in this frame (Ed, 2026-10-29).
-    body: "Every piece on these walls started as an idea. Ask George about any of them.",
+    body: "A song, a business, a podcast, a show. Ideas start here, and the people in this room help them grow.",
   },
   {
     id: "someone",
@@ -157,7 +157,7 @@ const ALL_SCENES: RouteState[] = [
     title: "And you leave with *something started.*",
     // No price here (Ed): the body is the push into the button. "Complimentary tour" is
     // the site's own offer (soundplexstudios.com/membership).
-    body: "The first steps inside and you feel it. The tour is on us \u2014 come find out.",
+    body: "The tour is on us. Come see who you\u2019ll meet.",
     cta: {
       primary: { label: "Book a tour", href: "/start?path=collective&from=hero" },
       secondary: { label: "Join the Collective", href: "/membership" },
@@ -173,6 +173,31 @@ const ALL_SCENES: RouteState[] = [
  */
 // drift 0 on Ideas: the still holds perfectly still, so the art hotspots stay on the paintings.
 export const ROUTE_V2: RouteState[] = [...ALL_SCENES.slice(0, 2), { ...ALL_SCENES[2], scroll: 2.4, drift: 0 }];
+
+/**
+ * /home-a (Ed, 2026-12-25): the home page's three scenes, then it ends on the full room instead of
+ * the empty one, closing on the same promise the door opens with. The home page (/) is untouched.
+ */
+const FULL = ALL_SCENES.find((x) => x.id === "full")!;
+const STAYED = ALL_SCENES.find((x) => x.id === "stayed")!;
+// The empty scenes talk about the place and the ideas; the people arrive with the full room
+// (Ed, 2026-12-25). Copy here is /home-a's only; the home page keeps its own lines.
+export const ROUTE_END_FULL: RouteState[] = [
+  ALL_SCENES[0],
+  { ...ALL_SCENES[1], body: "Recording studios, a stage, a lounge and art on every wall, all under one historic roof in Pennsauken." },
+  { ...ALL_SCENES[2], drift: 0, body: "A song, a business, a podcast, a show. Every one of them starts as an idea, in a room like this." },
+  {
+    ...FULL,
+    // The last scene: long enough that the page below doesn't cover the buttons early, and a
+    // shorter dissolve so the room has filled before the copy comes up.
+    scroll: 2.6,
+    dissolve: 0.35,
+    eyebrow: "The Plex Collective",
+    title: "Your people are *already here.*",
+    body: "Musicians, business owners, artists and creators. The tour is on us, so come see who you\u2019ll meet.",
+    cta: STAYED.cta,
+  },
+];
 
 /**
  * The nights. Each is a full route (same door and walk in, its own B/C/D states and copy).

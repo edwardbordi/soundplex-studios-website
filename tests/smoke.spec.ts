@@ -47,11 +47,13 @@ test.describe('site smoke tests', () => {
     expect(page.url()).toContain('/start');
   });
 
-  test('contact page loads with its form', async ({ page }) => {
+  test('contact page loads with the survey and the visit details', async ({ page }) => {
     const response = await page.goto('/contact-us');
     expect(response?.status()).toBeLessThan(400);
-    // The footer newsletter also has an Email field; scope to the contact form.
-    await expect(page.locator('#cf-email')).toBeVisible();
+    // The old contact form is gone (2026-12-26): the page carries the same survey as /start.
+    await expect(page.getByRole('heading', { level: 1, name: /say hi/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: /what brings you to soundplex/i })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: /plan your visit/i })).toBeVisible();
   });
 
   test('membership, rooms, a room, websites and about render an h1', async ({ page }) => {

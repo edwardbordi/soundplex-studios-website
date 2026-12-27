@@ -6,6 +6,7 @@ import { membersServer } from "../../../../../lib/members/server";
 import { isWebsite, parseSocial, socialHref, socialLabel } from "../../../../../lib/social";
 import { EYEBROW, PANEL } from "../../shared";
 import ProfileActions from "./ProfileActions";
+import ProfileAsks from "./ProfileAsks";
 
 /**
  * /members/directory/[id] — one member's full profile (Ed, 2026-12-22, borrowed from the Realiiz
@@ -123,6 +124,8 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
             <Para text={str(r.offers)} />
           </Section>
         )}
+        {/* Their open asks from the Referrals board (Ed, 2026-12-25). */}
+        <ProfileAsks id={id} first={first || name} isMe={me} />
         {str(r.looking) && (
           <Section title="What they're looking for">
             <Para text={str(r.looking)} />

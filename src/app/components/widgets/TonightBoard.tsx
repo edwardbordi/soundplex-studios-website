@@ -579,7 +579,9 @@ function TicketSheet({
   const [qty, setQty] = useState(2);
   const [done, setDone] = useState(false);
   const base = priceNum(e);
-  const each = Math.round(base * (member ? 1 - MEMBER_DISCOUNT : 1) * 100) / 100;
+  // The member discount is the demo's, for the made-up samples only (Ed, 2026-12-25): real productions have one price.
+  const disc = e.sample ? MEMBER_DISCOUNT : 0;
+  const each = Math.round(base * (member ? 1 - disc : 1) * 100) / 100;
   const pct = Math.round(MEMBER_DISCOUNT * 100);
   const max = Math.max(1, Math.min(6, leftCount));
   const code = `SP-${e.id.length.toString(36).toUpperCase()}${(e.start.getDate() * 37).toString(36).toUpperCase()}`;
@@ -621,7 +623,7 @@ function TicketSheet({
             </span>
           </div>
           <p className="mt-2 text-[12.5px] text-white/45">{leftCount} left · up to 6 per order</p>
-          {member ? (
+          {!disc ? null : member ? (
             <p className="mt-3 flex items-center gap-2 rounded-[4px] bg-[#d4a030]/10 px-3 py-2 text-[13px]" style={{ color: GOLD }}>
               <Check className="h-4 w-4" /> Member price: {pct}% off, you save {money(Math.round((base - each) * qty * 100) / 100)}
             </p>
