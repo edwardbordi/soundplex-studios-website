@@ -6,6 +6,7 @@ import { isWebsite, parseSocial, socialHref, socialLabel } from "../../lib/socia
 import ContactIcons from "./ContactIcons";
 import PresenceAvatar from "./(app)/PresenceAvatar";
 import { LevelIcons } from "./LevelBadges";
+import ClampText from "./ClampText";
 
 /**
  * A member's card, the ONE design used by both the Members directory and the "How members see
@@ -109,13 +110,13 @@ export default function MemberCard({
           {offers && (
             <div>
               <dt className="text-[11px] uppercase tracking-[0.16em] text-(--mx-faint)">Offers</dt>
-              <dd className="mt-1 text-(--mx-soft)">{offers}</dd>
+              <dd className="mt-1 text-(--mx-soft)"><ClampText text={offers} /></dd>
             </div>
           )}
           {looking && (
             <div>
               <dt className="text-[11px] uppercase tracking-[0.16em] text-(--mx-faint)">Looking for</dt>
-              <dd className="mt-1 text-(--mx-soft)">{looking}</dd>
+              <dd className="mt-1 text-(--mx-soft)"><ClampText text={looking} /></dd>
             </div>
           )}
         </dl>
