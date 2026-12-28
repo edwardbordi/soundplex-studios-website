@@ -16,7 +16,7 @@ import mdxComponents from "../../blog/mdx-components";
 import { buildPageMetadata, breadcrumbJsonLd } from "../../../lib/seo";
 import { SITE_NAME, SITE_TIMEZONE, SITE_URL } from "../../../lib/site-config";
 import { getAllEvents, getEventBySlug } from "../../../lib/events/events";
-import { kindLabel, ticketPriceOf } from "../../../lib/events/schema";
+import { kindLabel, outsideLinkOf, ticketPriceOf } from "../../../lib/events/schema";
 import { ROOM_NAMES, getProductionDates, isRunning } from "../../../lib/events/public";
 import { dollars } from "../../../lib/events/productions";
 import { describeRepeat } from "../../../lib/events/schedule";
@@ -75,7 +75,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         ? `Next: ${next.toLocaleDateString("en-US", { timeZone: SITE_TIMEZONE, weekday: "long", month: "long", day: "numeric" })}, ${t(next)}`
         : "New dates coming soon";
   const paid = ticketPriceOf(fm);
-  const priceText = paid !== undefined ? dollars(paid) : fm.admission === "rsvp" && !past ? "Free, RSVP below" : fm.price;
+  const priceText = paid !== undefined ? dollars(paid) : fm.admission === "rsvp" ? (past ? undefined : "Free, RSVP below") : fm.admission === "ticket" ? undefined : fm.price;
+  const outside = outsideLinkOf(fm);
   const room = fm.venue ?? "wood-room";
   const roomName = ROOM_NAMES[room] ?? room;
   const gcal = new URL("https://calendar.google.com/calendar/render");
@@ -139,10 +140,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                   <p className="evp__note">Moved — see <Link href={`/studio-productions/${fm.rescheduledTo}`}>the new date</Link>.</p>
                 )}
                 <div className="evp__actions">
-                  {fm.url && fm.admission !== "ticket" && !dates.some((d) => d.rsvp) && !fm.cancelled && !fm.closed && !past && (
-                    <a href={fm.url} target="_blank" rel="noopener noreferrer" className="evp__btn group">
-                      {/* No "Get tickets" (George, 2026-11-23: nothing sold to the public). */}
-                      {fm.ticketLabel && !/ticket/i.test(fm.ticketLabel) ? fm.ticketLabel : "Reserve a spot"}<OutboundArrow />
+                  {outside && !fm.cancelled && !past && (
+                    <a href={outside} target="_blank" rel="noopener noreferrer" className="evp__btn group">
+                      {/* George writes the button's words himself (Button text); the default stays plain. */}
+                      {fm.ticketLabel || "Reserve a spot"}<OutboundArrow />
                     </a>
                   )}
                   {!past && !running && !fm.cancelled && (

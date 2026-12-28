@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   if ("error" in found) return Response.json({ ok: false, error: found.error });
   const fm = found.production;
   const price = ticketPriceOf(fm);
-  if (price === undefined) return Response.json({ ok: false, error: fm.admission === "rsvp" ? "This one is free. Just RSVP." : "No ticket needed for this one." });
+  if (price === undefined) return Response.json({ ok: false, error: fm.admission === "rsvp" ? "This one is free. Just RSVP." : fm.admission === "elsewhere" ? "Tickets for this one are on the host's own page." : "No ticket needed for this one." });
 
   const m = await currentMember().catch(() => null);
   const member = m && m.status === "active" ? m : null;

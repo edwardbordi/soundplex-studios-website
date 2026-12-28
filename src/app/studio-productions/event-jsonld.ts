@@ -1,6 +1,6 @@
 import { eventWhen } from "@realiizlabs/admin/events";
 import { ORGANIZATION_ID, SITE_NAME, SITE_TIMEZONE, SITE_URL } from "../../lib/site-config";
-import { ticketPriceOf, type EventItem } from "../../lib/events/schema";
+import { outsideLinkOf, ticketPriceOf, type EventItem } from "../../lib/events/schema";
 import { ROOM_NAMES, type CalItem } from "../../lib/events/constants";
 
 /** Same line as the Availability row (widgets/Availability.tsx): 10 or fewer seats left = limited. */
@@ -55,8 +55,9 @@ function one(fm: EventItem, s: Slot): Record<string, unknown> {
   const price =
     paid !== undefined ? paid : fm.admission === "rsvp" || freeText ? 0 : Number.isFinite(textNum) ? textNum : undefined;
   // Stripe tickets are bought on our page; a "link" production sells on its own site.
-  const offerUrl = paid !== undefined || fm.admission === "rsvp" ? page : (fm.url ?? page);
-  const hasOffer = price !== undefined || Boolean(fm.url) || fm.admission === "ticket" || fm.admission === "rsvp";
+  const link = outsideLinkOf(fm);
+  const offerUrl = link ?? page;
+  const hasOffer = price !== undefined || Boolean(link) || fm.admission === "ticket" || fm.admission === "rsvp";
   const cancelled = fm.cancelled || s.cancelled;
   return {
     "@context": "https://schema.org",

@@ -51,7 +51,7 @@ export type Row = {
   title: string;
   roomName: string;
   startMs: number;
-  admission: "rsvp" | "ticket" | "none";
+  admission: "rsvp" | "ticket" | "elsewhere" | "none";
   membersOnly: boolean;
   capacity: number;
   /** Free RSVPs on the RSVP calendar. */
@@ -104,7 +104,7 @@ export async function productionsReport(range: Range, now = Date.now(), custom?:
 
   // The sessions: every booked date of a production that takes sign-ups (RSVP or ticket).
   const sessions = new Map<string, { fm: EventItem; room: string; startMs: number }>();
-  const counts_ = (fm: EventItem | undefined): fm is EventItem => Boolean(fm && fm.admission !== "none" && fm.visibility !== "private");
+  const counts_ = (fm: EventItem | undefined): fm is EventItem => Boolean(fm && fm.admission !== "none" && fm.admission !== "elsewhere" && fm.visibility !== "private");
   for (const b of bookings) {
     if (b.source !== "appointment") continue;
     const fm = byTitle.get(titleKey(b.title));

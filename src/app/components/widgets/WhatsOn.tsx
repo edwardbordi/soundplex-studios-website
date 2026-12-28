@@ -655,7 +655,13 @@ export default function WhatsOn({ items = [], showSamples = false }: { items?: C
               )}
               {!locked(open) && !open.rsvp && (
                 <>
-                  {(open.sample || open.url) && /\$/.test(open.price) ? (
+                  {open.url && !open.sample && open.end.getTime() >= minute * 60_000 ? (
+                    // Sign-ups on a partner's or promoter's own page ("Tickets or sign-up on another site").
+                    <a href={open.url} target="_blank" rel="noopener noreferrer" className="rounded-[4px] px-5 py-2.5 text-[14px] font-semibold text-[#050505]" style={{ background: ACCENT }}>
+                      {open.ticketLabel || "Reserve a spot"}
+                      {open.price ? ` · ${open.price}` : ""}
+                    </a>
+                  ) : open.sample && /\$/.test(open.price) ? (
                     <button
                       type="button"
                       onClick={() => {
