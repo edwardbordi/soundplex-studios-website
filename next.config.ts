@@ -44,11 +44,15 @@ const redirects = async () => [
   // Events: every imported event keeps its slug under /studio-productions; the rest fall
   // back to the listing. The template's default /events route is gone.
   { source: "/sp-event", destination: "/studio-productions", permanent: true },
+  // Old WordPress events with no page here (from the Search Console check before cutover):
+  // the Amy Winehouse tribute was never imported, so it lands on the listing.
+  { source: "/sp-event/tara-hendricks-a-tribute-to-amy-winehouse", destination: "/studio-productions", permanent: true },
   { source: "/sp-event/:slug", destination: "/studio-productions/:slug", permanent: true },
   { source: "/events", destination: "/studio-productions", permanent: true },
   // Page slugs only (no dot): the event IMAGES live at /public/events/*.webp, and a catch-all
   // here redirected every image request too (Ed, 2026-10-28: Carl Cox's poster "not showing").
   { source: "/events/:slug([^./]+)", destination: "/studio-productions/:slug", permanent: true },
+  { source: "/rsvp-May-20", destination: "/studio-productions", permanent: true },
   { source: "/ai-crossroads", destination: "/studio-productions/ai-crossroads-of-humanity-and-machines", permanent: true },
   // Blog: WordPress "spotlight" → /blog. Two root-level posts, two renamed, one duplicate.
   { source: "/soundplex-spotlight", destination: "/blog", permanent: true },
