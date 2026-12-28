@@ -19,6 +19,9 @@ import { SITE_URL } from "./site-config";
  *    short timeout, and a response-size cap (see api/check-site).
  */
 
+/** This Vercel project's name: its *.vercel.app addresses all begin with it. */
+const PROJECT = "soundplex-studios-website";
+
 export function isAllowedOrigin(request: Request): boolean {
   const origin =
     request.headers.get("origin") ??
@@ -49,6 +52,11 @@ export function isAllowedOrigin(request: Request): boolean {
       .filter((h): h is string => !!h)
       .map((h) => h.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
     if (own.includes(host)) return true;
+    // Once the real domain is added in Vercel, VERCEL_PROJECT_PRODUCTION_URL names IT, not
+    // soundplex-studios-website.vercel.app, so the vercel.app address members still use was
+    // refused ("unauthorized" on RSVP, Ed 2026-12-28). This project's own *.vercel.app names
+    // start with its project name, and those names are globally unique, so they stay allowed.
+    if (host.endsWith(".vercel.app") && (host === `${PROJECT}.vercel.app` || host.startsWith(`${PROJECT}-`))) return true;
   } catch {
     /* ignore */
   }
