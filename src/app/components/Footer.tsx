@@ -35,11 +35,12 @@ export default function Footer({ hero = true }: { hero?: boolean }) {
         {hero && (
         <div className="foot__hero">
           <p className="foot__eyebrow">Pennsauken, NJ</p>
-          {/* One sentence per line, so it never breaks mid-thought ("…You / have work.", Ed). On a
-              phone the first two share a line when they fit. */}
+          {/* One sentence per line on every screen, so it never breaks mid-thought ("…You / have
+              work.", Ed; and on a phone the first two sharing a line didn't sit right, 2026-12-28). */}
           <p className="foot__line">
-            <span className="whitespace-nowrap sm:block">You have a home. </span>
-            <span className="whitespace-nowrap sm:block">You have work.</span> <em className="block">This is your third place.</em>
+            <span className="block whitespace-nowrap">You have a home.</span>
+            <span className="block whitespace-nowrap">You have work.</span>
+            <em className="block">This is your third place.</em>
           </p>
           <Link href="/start?path=collective&from=footer" className="foot__cta group inline-flex items-center whitespace-nowrap">
             Book a tour

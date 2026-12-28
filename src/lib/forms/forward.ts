@@ -1,5 +1,6 @@
 import { isAllowedOrigin } from "../api-guard";
 import { checkEmail } from "../email";
+import { askHighLevel, note, tag, upsertContact } from "../highlevel/ask";
 
 /**
  * The one way every form on this site reaches GoHighLevel.
@@ -87,8 +88,12 @@ export async function handleForm(
 
   const webhook = process.env[opts.envVar];
   if (!webhook) {
-    console.warn(`[forms] ${opts.envVar} is not set — ${opts.source} submission logged, not forwarded`, payload);
-    return Response.json({ ok: true, delivered: false });
+    // No workflow webhook yet (Ed, 2026-12-28: leads went live with none set): write the lead
+    // straight into HighLevel with the site's own key, as a contact with the form's tags and a
+    // note holding everything they answered. George's workflows can trigger on those tags.
+    const direct = await toHighLevel(payload, opts.source).catch((e) => (console.error(`[forms] ${opts.source} HighLevel write failed`, e), false));
+    if (!direct) console.warn(`[forms] ${opts.envVar} is not set — ${opts.source} submission logged, not forwarded`, payload);
+    return Response.json({ ok: true, delivered: direct });
   }
   try {
     const r = await fetch(webhook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
@@ -99,4 +104,30 @@ export async function handleForm(
     // Our failure, not theirs: thank them anyway, and the log has the submission.
     return Response.json({ ok: true, delivered: false });
   }
+}
+
+/** "q_room" → "Room", "pathLabel" → "Path label". */
+const label = (k: string) => k.replace(/^q_/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * A form submission → a HighLevel contact (found or created by email), its tags, and one note
+ * listing every answer. False when HighLevel isn't set up here or the contact can't be written.
+ */
+async function toHighLevel(p: Record<string, unknown>, source: string): Promise<boolean> {
+  if (!askHighLevel()) return false;
+  const email = typeof p.email === "string" ? p.email : "";
+  const whole = typeof p.name === "string" ? p.name.trim() : "";
+  const firstName = (typeof p.firstName === "string" && p.firstName) || whole.split(/\s+/)[0] || email.split("@")[0];
+  const lastName = (typeof p.lastName === "string" && p.lastName) || whole.split(/\s+/).slice(1).join(" ");
+  const phone = typeof p.phone === "string" ? p.phone : "";
+  const id = await upsertContact({ firstName, ...(lastName ? { lastName } : {}), ...(email ? { email } : {}), ...(phone ? { phone } : {}), source: "Website" });
+  if (!id) return false;
+  const tags = Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string") : [];
+  if (tags.length) await tag(id, tags);
+  const skip = new Set(["tags", "answers", "pathsKnown", "receivedAt", "firstName", "lastName", "name", "email", "phone"]);
+  const lines = Object.entries(p)
+    .filter(([k, v]) => !skip.has(k) && v !== "" && v !== null && v !== undefined && typeof v !== "object")
+    .map(([k, v]) => `${label(k)}: ${friendly(String(v))}`);
+  await note(id, [`From the website (${source})`, ...lines].join("\n"));
+  return true;
 }
