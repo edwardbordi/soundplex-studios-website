@@ -12,7 +12,7 @@ import { savePhoto, type PhotoKind } from "../../../../lib/members/photos";
 import { profileProgress } from "../../../../lib/members/profile";
 import { setSession } from "../../../../lib/venue/session";
 import { formatPhone } from "../../../../lib/phone";
-import CharCount, { PROFILE_LIMITS } from "../../CharCount";
+import CharCount, { PROFILE_LIMITS, tooLong } from "../../CharCount";
 
 /**
  * /members/start — the new-member wizard (Ed, 2026-12-21). George adds just a name, email and
@@ -191,6 +191,8 @@ export default function StartWizard() {
     const keys = SAVES[step];
     if (keys) {
       if (step === 2 && !f.first_name.trim()) return setErr("Add your first name.");
+      const long = tooLong(f, keys);
+      if (long) return setErr(long);
       if (step === 4 && f.phone.trim() && f.phone.replace(/\D/g, "").length !== 10) return setErr("Enter a 10-digit phone number, or leave it blank.");
       if (step === 4 && f.contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.contact_email.trim())) return setErr("That email doesn’t look right.");
       if (step === 4 && f.website.trim() && !linkHref(f.website)) return setErr("That website doesn’t look like a web address.");

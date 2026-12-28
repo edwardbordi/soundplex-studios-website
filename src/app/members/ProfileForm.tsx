@@ -14,7 +14,7 @@ import { membersBrowser } from "../../lib/members/browser";
 import { setSession } from "../../lib/venue/session";
 import { formatPhone } from "../../lib/phone";
 import { PASSWORD_RULES, passwordOk } from "../../lib/members/passwordRules";
-import CharCount, { PROFILE_LIMITS } from "./CharCount";
+import CharCount, { PROFILE_LIMITS, tooLong } from "./CharCount";
 
 /**
  * A member's profile + password (Ed, 2026-10-28).
@@ -303,6 +303,8 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
   const save = async () => {
     setMsg(null);
     if (doProfile && !f.first_name.trim()) return setMsg({ ok: false, text: "Add your first name." });
+    const long = doProfile ? tooLong(f) : null;
+    if (long) return setMsg({ ok: false, text: long });
     if (doProfile && f.phone.trim() && f.phone.replace(/\D/g, "").length !== 10) return setMsg({ ok: false, text: "Enter a 10-digit phone number, or leave it blank." });
     if (doProfile && !(await checkContactEmail())) return setMsg({ ok: false, text: "Check your email for members, above." });
     if (needsPw || pw) {
