@@ -47,7 +47,7 @@ async function findSession(key: string) {
   const found = await findLiveSession(key);
   if ("error" in found) return found;
   const fm = found.production;
-  if (fm.admission !== "rsvp") return { error: fm.admission === "ticket" ? "This one needs a ticket." : "No RSVP needed for this one. Just come." } as const;
+  if (fm.admission !== "rsvp") return { error: fm.admission === "ticket" ? "This one needs a ticket." : fm.admission === "elsewhere" ? "Sign-ups for this one are on the host's own page." : "No RSVP needed for this one. Just come." } as const;
   return { room: found.room, booking: { start: found.start, end: found.end }, production: { slug: fm.slug, title: fm.title, capacity: found.capacity }, membersOnly: found.membersOnly } as const;
 }
 

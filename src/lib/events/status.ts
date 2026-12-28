@@ -12,7 +12,7 @@ const REPEAT_WORD: Record<string, string> = { weekly: "Weekly", "every-2-weeks":
 export function productionStatus(fm: Record<string, unknown>, today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" })): Pill | null {
   if (fm.cancelled === true) return { label: "Canceled", tone: "down", past: true };
   const price = typeof fm.ticketPrice === "number" && fm.ticketPrice >= 1 ? ` $${Number.isInteger(fm.ticketPrice) ? fm.ticketPrice : fm.ticketPrice.toFixed(2)}` : "";
-  const how = fm.admission === "ticket" ? `Ticket${price}` : fm.admission === "none" ? "Just come" : "RSVP";
+  const how = fm.admission === "ticket" ? `Ticket${price}` : fm.admission === "none" ? "Just come" : fm.admission === "elsewhere" ? "Another site" : "RSVP";
   if (fm.visibility === "private") return { label: "Private", tone: "neutral", title: "Not shown on the site: the room just shows as taken." };
   const date = typeof fm.date === "string" ? fm.date : "";
   if (fm.dates === "highlevel") return { label: `HighLevel · ${how}`, tone: "up", title: "Dates come from its bookings in HighLevel.", past: false };

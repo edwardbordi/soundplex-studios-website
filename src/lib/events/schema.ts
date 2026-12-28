@@ -88,11 +88,14 @@ export const EXTRA_FIELDS = z.object({
   /**
    * How people get in. rsvp: free sign-up on the site → the room's RSVP calendar in HighLevel.
    * ticket: paid with Stripe Checkout on the site; written to HighLevel only once paid.
+   * elsewhere: a partner or promoter takes the sign-ups on their own page (`url`); the site only
+   *   links there. The room is still booked in HighLevel.
    * none: no sign-up, just come.
+   * Only `elsewhere` uses `url` and `ticketLabel`; read the link through outsideLinkOf.
    */
-  admission: z.enum(["rsvp", "ticket", "none"]).default("rsvp").meta({
+  admission: z.enum(["rsvp", "ticket", "elsewhere", "none"]).default("rsvp").meta({
     label: "How people get in",
-    help: "RSVP: free, they sign up on the site. Ticket: they pay on the site by card. None: no sign-up, just come.",
+    help: "RSVP or Ticket: people sign up or pay on the site. Another site: the button sends them to a partner's page. None: no sign-up, just come.",
   }),
   // 0 or empty is fine and means "no price": the field shows on RSVP events too (Studio can't hide
   // it yet), and a $0 left there must never block a save (George, 2026-12-23). The $1 minimum is
@@ -124,8 +127,11 @@ export const eventFrontmatterSchema = base.extend(EXTRA_FIELDS.shape).superRefin
     if (!d.startTime) ctx.addIssue({ code: "custom", path: ["startTime"], message: "Add a start time so the room can be booked." });
     if (!d.endTime) ctx.addIssue({ code: "custom", path: ["endTime"], message: "Add an end time so the room can be booked." });
   }
-  if (d.admission === "ticket" && !(typeof d.ticketPrice === "number" && d.ticketPrice >= 1) && !d.url) {
+  if (d.admission === "ticket" && !(typeof d.ticketPrice === "number" && d.ticketPrice >= 1)) {
     ctx.addIssue({ code: "custom", path: ["ticketPrice"], message: "Add a ticket price of $1 or more." });
+  }
+  if (d.admission === "elsewhere" && !d.url) {
+    ctx.addIssue({ code: "custom", path: ["url"], message: "Add the page where people sign up or buy tickets." });
   }
   if (d.repeat !== "none" && d.dates === "highlevel") {
     ctx.addIssue({ code: "custom", path: ["repeat"], message: "This one repeats in HighLevel, so set its repeats there." });
@@ -139,6 +145,10 @@ export type EventItem = BaseFrontmatter & z.infer<typeof EXTRA_FIELDS>;
 /** The price people pay, in dollars: only for a ticketed production with a real price, else undefined. */
 export const ticketPriceOf = (fm: { admission?: string; ticketPrice?: number }): number | undefined =>
   fm.admission === "ticket" && typeof fm.ticketPrice === "number" && fm.ticketPrice >= 1 ? fm.ticketPrice : undefined;
+
+/** The partner's sign-up page: only when people get in on another site, never left over on an RSVP. */
+export const outsideLinkOf = (fm: { admission?: string; url?: string }): string | undefined =>
+  fm.admission === "elsewhere" && fm.url ? fm.url : undefined;
 
 export function kindLabel(e: Pick<EventItem, "kind" | "kindLabel">): string {
   if (e.kind === "other") return e.kindLabel || KIND_LABELS.other;

@@ -2153,6 +2153,10 @@ input:-webkit-autofill:focus {
 .mx[data-mtheme="light"] .mx-cal [class~="text-white/35"] { color: var(--mx-faint); }
 .mx[data-mtheme="light"] .mx-cal [class~="hover:text-white"]:hover { color: var(--mx-text); }
 .mx[data-mtheme="light"] .mx-cal [class~="text-[#d4a030]"] { color: var(--mx-gold-text); }
+/* Plain white text and the dark avatar ring (Ed, 2026-12-28: "Next up: Private event" was white on
+   the light day view). */
+.mx[data-mtheme="light"] .mx-cal [class~="text-white"] { color: var(--mx-text); }
+.mx[data-mtheme="light"] .mx-cal [class~="ring-[#0e0e0e]"] { --tw-ring-color: var(--mx-panel-solid); }
 
 /* Room photos in the LIGHT theme (Ed, 2026-11-24: "so dark on a light background"). The rooms
    are lit for the evening, and in dark mode the cards also dim them (80% over black) under a tall

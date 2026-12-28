@@ -1,7 +1,7 @@
 import { eventWhen, formatWhen, splitEvents } from "@realiizlabs/admin/events";
 import { SITE_TIMEZONE } from "../site-config";
 import { getAllEvents } from "./events";
-import { kindLabel, type EventItem } from "./schema";
+import { kindLabel, outsideLinkOf, type EventItem } from "./schema";
 import { ROOM_NAMES, type EventCard, type CalItem } from "./constants";
 import { getRoomBookings } from "../highlevel/room-calendar";
 import { getRsvpCounts } from "../highlevel/rsvp";
@@ -79,8 +79,8 @@ export function toCard(fm: EventItem): EventCard {
     roomName: ROOM_NAMES[fm.venue ?? "wood-room"] ?? fm.venue ?? "",
     ...(fm.producer ? { producer: fm.producer } : {}),
     ...(fm.price ? { price: fm.price } : {}),
-    ...(fm.ticketLabel ? { ticketLabel: fm.ticketLabel } : {}),
-    ...(fm.url ? { url: fm.url } : {}),
+    ...(outsideLinkOf(fm) && fm.ticketLabel ? { ticketLabel: fm.ticketLabel } : {}),
+    ...(outsideLinkOf(fm) ? { url: outsideLinkOf(fm) } : {}),
     ...(fm.heroImage ? { heroImage: fm.heroImage, heroImageAlt: fm.heroImageAlt ?? fm.title } : {}),
     mood: fm.mood ?? [],
     cancelled: fm.cancelled === true,

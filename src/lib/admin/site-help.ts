@@ -46,7 +46,7 @@ On the website these show as **Private booking**: the room is taken, with no nam
     section: "events",
     title: "SoundPlex: adding a production",
     summary: "New production, pick the date, time and room, choose how people get in, publish. The room books itself.",
-    keywords: ["new production", "add event", "repeat", "weekly", "monthly", "rsvp", "ticket", "price", "capacity", "room"],
+    keywords: ["new production", "add event", "repeat", "weekly", "monthly", "rsvp", "ticket", "price", "capacity", "room", "partner", "promoter", "eventbrite", "outside", "another site", "double booked"],
     body: `
 1. In the sidebar, open **Studio Productions** and press **New production**.
 2. Fill in the **Name of the production**, a **Short description**, and **What kind of event**. The **Web address** fills in from the name.
@@ -54,20 +54,27 @@ On the website these show as **Private booking**: the room is taken, with no nam
 4. **Dates are set**: choose **Here in Studio**. Not sure? Read [Dates set here or in HighLevel](#soundplex-dates).
 5. Set the **Date**, when it **Starts** and **Ends**, and the **Room**. **The whole building** books all three rooms.
 6. **Repeats**: **Doesn't repeat** for a one-time event, or **Weekly**, **Every 2 weeks** or **Monthly**. Monthly keeps the same week of the month as the first date, like every 2nd Tuesday. **Repeats until** and **Skip these dates** appear once it repeats.
-7. Under **How people get in**, choose one:
-   - **RSVP (free sign-up)**: people sign up on the site and land on the room's RSVP calendar in HighLevel.
-   - **Ticket (paid on the site)**: enter the **Ticket price** as a number, like 15. A **Ticket description** is optional.
-   - **Just come (no sign-up)**: the site says "No RSVP needed. Just come."
-8. **Capacity** (optional) stops sign-ups or ticket sales at that many.
+7. Under **How people get in**, choose one. Each choice shows only the boxes it needs:
+   - **RSVP on our site (free)**: people sign up on the site and land on the room's RSVP calendar in HighLevel.
+   - **Tickets on our site (paid)**: enter the **Ticket price** as a number, like 15. A **Ticket description** is optional.
+   - **Tickets or sign-up on another site**: for a partner or promoter who takes the sign-ups on their own page, like Eventbrite or their website. Paste that page in **Page where people sign up**. **Button text** (like RSVP on 5 Degrees) and **Price to show** (like Free or $25) are optional. Nobody signs up on SoundPlex, so you won't see these people in HighLevel.
+   - **Just come (no sign-up)**: the site says "No RSVP needed. Just come." **Price to show** is optional, like $10 at the door.
+8. **Capacity** (optional, for RSVP and tickets on our site) stops sign-ups or ticket sales at that many.
 9. Add a **Picture** if you have one, then save, check and **Publish**.
 
-The sections below the picture start closed: **More details**, **Outside ticket page**, **Canceled or moved** and **Internal**. Open them only when you need them.
+Whichever choice you pick, the room is booked in HighLevel for that time. If you switch the choice later, the boxes that no longer apply are cleared when you save.
+
+The sections below the picture start closed: **More details**, **Canceled or moved** and **Internal**. Open them only when you need them.
 
 About a minute after it publishes, the room shows as booked on its HighLevel calendar. The booking's description starts "Booked from Studio". Leave that booking alone in HighLevel: change it in Studio and the site updates HighLevel for you.
 
 ## Changing or canceling
 
 Open the production in Studio, change it, and publish. A new date or time moves the HighLevel booking. Ticking **Canceled**, or removing the production, cancels the booking.
+
+## Checking for double bookings
+
+The site always books a production's room, even if something else is already there. Open **Reports**, then **Room check**, to see any room booked twice at the same time. The same page lists HighLevel bookings that show on the site as **Private booking** because no production has their name.
 `,
   },
   {

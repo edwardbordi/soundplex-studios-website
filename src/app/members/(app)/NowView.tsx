@@ -276,6 +276,16 @@ export function EventRow({ e, now, going }: { e: VenueEvent; now: Date; going: b
             Ticket{e.rsvp.ticketPrice ? ` · ${e.rsvp.ticketPrice}` : ""}
           </a>
         ) : null
+      ) : e.url && !e.sample ? (
+        // Sign-ups on a partner's or promoter's own page ("Tickets or sign-up on another site").
+        <a
+          href={e.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 rounded-[4px] border border-(--mx-gold) px-3 py-1.5 text-[13px] font-medium text-(--mx-text) hover:bg-(--mx-hover)"
+        >
+          {e.ticketLabel || "Reserve a spot"}
+        </a>
       ) : e.sample || e.rsvp ? (
         full && !going ? (
           <span className="shrink-0 text-[12.5px] text-(--mx-faint)">Full</span>

@@ -16,6 +16,12 @@ const REPORTS: { href: string; title: string; description: string; ends?: number
       "Who's coming and what tickets brought in, for every production date: RSVPs, tickets sold, sales, refunds and spots left.",
   },
   {
+    href: "/admin/reports/rooms",
+    title: "Room check",
+    description:
+      "Rooms booked twice at the same time, and HighLevel bookings that show on the site as Private because no production has their name.",
+  },
+  {
     href: "/admin/reports/black-friday",
     title: "Black Friday",
     description:
