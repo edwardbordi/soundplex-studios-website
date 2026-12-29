@@ -381,6 +381,10 @@ export default function Survey({ initialPath, initialAnswers, entry, rooms = [] 
       }
       leaving.current = true;
       try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+      // The thank-you page's tour form starts filled in with what they just gave us (Ed, 2026-12-28).
+      try {
+        window.sessionStorage.setItem("sp-contact", JSON.stringify({ firstName: contact.firstName, lastName: contact.lastName, email: contact.email, phone: contact.phone }));
+      } catch { /* ignore */ }
       const q = new URLSearchParams({ path: current.id, name: contact.firstName });
       router.push(`/start/thanks?${q.toString()}`);
     } catch {

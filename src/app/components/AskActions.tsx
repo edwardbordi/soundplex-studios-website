@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pushDataLayerEvent } from "./AnalyticsBeacon";
 import ForwardArrow from "./ForwardArrow";
 import { formatPhone } from "../../lib/phone";
@@ -91,8 +91,20 @@ export function BookFlow({
   const [days, setDays] = useState<Day[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [dayIdx, setDayIdx] = useState(0);
+  const dayRow = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState("");
-  const [f, setF] = useState({ firstName: "", lastName: "", email: "", phone: "", note: "" });
+  // Coming from the Start form: start filled in with the name, email and phone they just gave us
+  // (Ed, 2026-12-28). The form only shows after a time is picked, so this never differs at hydration.
+  const [f, setF] = useState(() => {
+    const blank = { firstName: "", lastName: "", email: "", phone: "", note: "" };
+    if (typeof window === "undefined") return blank;
+    try {
+      const c = JSON.parse(window.sessionStorage.getItem("sp-contact") ?? "{}") as Partial<Record<"firstName" | "lastName" | "email" | "phone", string>>;
+      return { ...blank, firstName: c.firstName ?? "", lastName: c.lastName ?? "", email: c.email ?? "", phone: c.phone ? formatPhone(c.phone) : "" };
+    } catch {
+      return blank;
+    }
+  });
   const [sms, setSms] = useState(false);
   const [typoOk, setTypoOk] = useState(false);
   const [suggestion, setSuggestion] = useState("");
@@ -173,7 +185,18 @@ export function BookFlow({
         <>
           <div className={page ? "text-[14px] text-white/55" : "text-[12px] text-white/50"}>Pick a day, then a time (Eastern):</div>
           {err && <div className="mt-1.5 text-[12px] text-[#e2b34e]">{err}</div>}
-          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+          {/* One row of days with arrows at both ends (Ed, 2026-12-28: the days off to the right
+              couldn't be reached on a desktop, and wrapping made uneven rows). A trackpad, wheel or
+              swipe scrolls it too. */}
+          <div className="mt-2 flex items-center gap-1.5">
+            <DayArrow dir={-1} row={dayRow} page={page} />
+            <div
+              ref={dayRow}
+              className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto scroll-smooth py-0.5 [scrollbar-width:none]"
+              onWheel={(e) => {
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+              }}
+            >
             {days.map((x, i) => (
               <button
                 key={x.day}
@@ -184,6 +207,8 @@ export function BookFlow({
                 {dayLabel(x.day)}
               </button>
             ))}
+          </div>
+            <DayArrow dir={1} row={dayRow} page={page} />
           </div>
           <div className={page ? "mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6" : "mt-2 grid grid-cols-3 gap-1.5"}>
             {d.slots.slice(0, page ? 24 : 12).map((s) => (
@@ -539,5 +564,21 @@ export function TextFlow({
         {!busy && <ForwardArrow />}
       </button>
     </form>
+  );
+}
+
+/** A back or forward button for the row of days: moves it along by about three days. */
+function DayArrow({ dir, row, page }: { dir: -1 | 1; row: React.RefObject<HTMLDivElement | null>; page: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={dir < 0 ? "Earlier days" : "Later days"}
+      onClick={() => row.current?.scrollBy({ left: dir * (row.current.clientWidth * 0.6), behavior: "smooth" })}
+      className={`grid shrink-0 place-items-center rounded-[6px] border border-white/15 text-white/65 transition-colors hover:border-white/35 hover:text-white ${page ? "h-11 w-10" : "h-8 w-7"}`}
+    >
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d={dir < 0 ? "M10 3 5 8l5 5" : "M6 3l5 5-5 5"} />
+      </svg>
+    </button>
   );
 }
