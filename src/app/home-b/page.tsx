@@ -8,7 +8,7 @@ import { SITE_NAME, SITE_DESCRIPTION } from "../../lib/site-config";
  * preview once George picks.
  */
 export const metadata = buildPageMetadata({
-  title: `Recording & Podcast Studio in Pennsauken, NJ | ${SITE_NAME}`,
+  title: `Recording Studio in Pennsauken, NJ | ${SITE_NAME}`, // 54 characters (aim: 60 or less)
   exactTitle: true,
   description: SITE_DESCRIPTION,
   path: "/home-b",
