@@ -26,8 +26,8 @@ import { SITE_NAME, PHONE_DISPLAY, PHONE_TEL, LOCATION, HOURS_TEXT, HOURS_SUNDAY
  * Numbers + rating: the live site's, confirmed by Ed 2026-10-28.
  */
 export const metadata = buildPageMetadata({
-  title: `About — the building, the art, and George — ${SITE_NAME}`,
-  description: "SoundPlex Studios in Pennsauken, NJ: a building with a musical story — Dick Clark, the Victor Talking Machine Company relaunch — now a creative studio, venue and community run by George Koch.",
+  title: "About the Building and Its Story",
+  description: "SoundPlex Studios in Pennsauken, NJ: a building with a musical past, now a creative studio, venue and community run by George Koch.",
   path: "/about",
   focusKeyword: "SoundPlex Studios Pennsauken history",
   ogType: "profile",

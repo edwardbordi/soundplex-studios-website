@@ -8,7 +8,6 @@ import JsonLd from "../components/JsonLd";
 import Gallery from "./Gallery";
 import { ART } from "../../lib/gallery/art";
 import { buildPageMetadata, breadcrumbJsonLd } from "../../lib/seo";
-import { SITE_NAME } from "../../lib/site-config";
 
 /**
  * /gallery: the art on SoundPlex's walls (Ed, 2026-10-28). Linked from the footer, not the header.
@@ -17,7 +16,7 @@ import { SITE_NAME } from "../../lib/site-config";
  * Still `noindex` until the real collection is in.
  */
 export const metadata = buildPageMetadata({
-  title: `The Gallery: art from our walls | ${SITE_NAME}`,
+  title: "The Gallery: Art From Our Walls",
   description: "Paintings, drawings and sculpture from the walls of SoundPlex Studios in Pennsauken, NJ. See a piece you like? Ask George about it.",
   path: "/gallery",
   focusKeyword: "art gallery Pennsauken",

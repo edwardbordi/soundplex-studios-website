@@ -3,7 +3,7 @@ import { buildPageMetadata } from "../../lib/seo";
 import { SITE_NAME } from "../../lib/site-config";
 
 export const metadata = buildPageMetadata({
-  title: `Terms of Service — ${SITE_NAME}`,
+  title: "Terms of Service",
   description: `The terms of service for soundplexstudios.com, ${SITE_NAME}'s website, including its disclaimers.`,
   path: "/terms",
   focusKeyword: "terms of service",

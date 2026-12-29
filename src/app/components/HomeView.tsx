@@ -138,6 +138,12 @@ export default async function HomeView({ hero = "fill", night }: { hero?: "fill"
       <JsonLd data={placeJsonLd} />
       <Nav overlay />
       <main id="main" className="flex-1 bg-[#050505]">
+        {/* The page's one H1, in the server HTML so search engines and AI tools read it (audit,
+            2026-12-29: the fly-through's heading only existed in the browser). The fly-through
+            shows the same message on screen, so this one is for screen readers and crawlers. */}
+        {(hero === "flythrough" || hero === "endfull") && (
+          <h1 className="sr-only">SoundPlex Studios: recording, podcast and video studios in Pennsauken, NJ</h1>
+        )}
         {/* ── Hero C (the home page, /): the fly-through: in through the front doors, down the
               hall, to the WoodRoom (FlythroughV3 + the scrub engine). ── */}
         {hero === "flythrough" ? (

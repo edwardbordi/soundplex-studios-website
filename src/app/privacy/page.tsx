@@ -3,7 +3,7 @@ import { buildPageMetadata } from "../../lib/seo";
 import { SITE_NAME } from "../../lib/site-config";
 
 export const metadata = buildPageMetadata({
-  title: `Privacy Policy — ${SITE_NAME}`,
+  title: "Privacy Policy",
   description: `How ${SITE_NAME} collects, uses and shares personal information when you visit soundplexstudios.com.`,
   path: "/privacy",
   focusKeyword: "privacy policy",

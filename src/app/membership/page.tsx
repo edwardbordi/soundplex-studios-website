@@ -9,7 +9,6 @@ import ChainRun from "../components/widgets/ChainRun";
 import ConnectionWall from "../components/widgets/ConnectionWall";
 import UpcomingEvents from "../components/widgets/UpcomingEvents";
 import { buildPageMetadata, breadcrumbJsonLd, serviceJsonLd } from "../../lib/seo";
-import { SITE_NAME } from "../../lib/site-config";
 import { getWallLive } from "../../lib/members/members";
 import { getUpcomingAndPast } from "../../lib/events/public";
 
@@ -19,8 +18,8 @@ import { getUpcomingAndPast } from "../../lib/events/public";
  * Framing is George's own copy from the live page, kept.
  */
 export const metadata = buildPageMetadata({
-  title: `The Plex Collective — membership at ${SITE_NAME}`,
-  description: "A true third place for founders and creators in South Jersey. Membership from $75 a month: the rooms, the people, the gatherings, and a path from idea to finished work. Start with a complimentary tour.",
+  title: "The Plex Collective: Creative Membership",
+  description: "A third place for founders and creators in South Jersey. Membership from $75 a month: the rooms, the people and the gatherings. Start with a free tour.",
   path: "/membership",
   focusKeyword: "creative membership South Jersey",
 });

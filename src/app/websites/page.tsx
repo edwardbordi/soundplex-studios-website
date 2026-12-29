@@ -8,7 +8,6 @@ import JsonLd from "../components/JsonLd";
 import BuildCards from "./BuildCards";
 import WebsitesCalendar from "./WebsitesCalendar";
 import { buildPageMetadata, breadcrumbJsonLd, serviceJsonLd } from "../../lib/seo";
-import { SITE_NAME } from "../../lib/site-config";
 
 /**
  * /websites — "Websites by SoundPlex". Built by Realiiz, a Plex Collective member and SoundPlex's
@@ -23,9 +22,9 @@ import { SITE_NAME } from "../../lib/site-config";
  * to confirm carry data-needs, so they show in the review kit's "What we still need".
  */
 export const metadata = buildPageMetadata({
-  title: `Websites — we build it first, you pay when you love it — ${SITE_NAME}`,
+  title: "Website Design for South Jersey Businesses",
   description:
-    "A website that feels like you do in person, for South Jersey businesses. Designed for you, the words written for you, and you see a working preview before you pay anything. From $6,000.",
+    "Websites for South Jersey businesses, designed and written for you. See a working preview before you pay anything. From $6,000.",
   path: "/websites",
   focusKeyword: "website design South Jersey",
 });

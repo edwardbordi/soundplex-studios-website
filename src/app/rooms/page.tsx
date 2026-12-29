@@ -7,7 +7,6 @@ import ForwardArrow from "../components/ForwardArrow";
 import JsonLd from "../components/JsonLd";
 import RoomCards from "../components/widgets/RoomCards";
 import { buildPageMetadata, breadcrumbJsonLd } from "../../lib/seo";
-import { SITE_NAME } from "../../lib/site-config";
 import { getAllRooms } from "../../lib/rooms/rooms";
 import { PODCAST } from "../../lib/rooms/uses";
 
@@ -19,8 +18,8 @@ import { PODCAST } from "../../lib/rooms/uses";
  * kept; the old podcast-room URLs 301 to #podcast.
  */
 export const metadata = buildPageMetadata({
-  title: `The Rooms — book a studio, stage or lounge in Pennsauken, NJ — ${SITE_NAME}`,
-  description: "Three rooms under one roof in Pennsauken: the WoodRoom stage built to be filmed, Studio A for recording and film, and the SoundLounge speakeasy-style room — and a podcast setup that goes in any of them. From $125/hr.",
+  title: "Production Studio Rooms in South Jersey",
+  description: "Three rooms in Pennsauken, NJ: the WoodRoom stage, Studio A for recording and film, and the SoundLounge, plus a podcast setup. From $125 an hour.",
   path: "/rooms",
   focusKeyword: "production studio South Jersey",
 });

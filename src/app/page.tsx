@@ -3,7 +3,8 @@ import { buildPageMetadata } from "../lib/seo";
 import { SITE_NAME, SITE_DESCRIPTION } from "../lib/site-config";
 
 export const metadata = buildPageMetadata({
-  title: `${SITE_NAME} — Recording, Podcast & Video Production Studios in Pennsauken, NJ`,
+  title: `Recording & Podcast Studio in Pennsauken, NJ | ${SITE_NAME}`,
+  exactTitle: true,
   description: SITE_DESCRIPTION,
   path: "/",
   focusKeyword: "recording studio Pennsauken NJ",

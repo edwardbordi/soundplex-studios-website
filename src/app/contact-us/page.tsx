@@ -12,7 +12,7 @@ import { SITE_NAME, LOCATION, PHONE_DISPLAY, PHONE_TEL, CONTACT_EMAIL } from "..
 
 /** /contact-us — the live site's URL. The survey, live hours, map, parking, reviews. (The tour CTA is the footer's.) */
 export const metadata = buildPageMetadata({
-  title: `Contact & visit — ${SITE_NAME}, Pennsauken, NJ`,
+  title: "Contact and Visit, Pennsauken, NJ",
   description: "Find SoundPlex at 6713 Rudderow Ave, Pennsauken, NJ. Hours, parking, a map, and a form that goes straight to George. Or book a tour and come see the place.",
   path: "/contact-us",
   focusKeyword: "SoundPlex Studios contact",
