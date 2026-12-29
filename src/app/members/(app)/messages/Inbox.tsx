@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import OutboundArrow from "@/app/components/OutboundArrow";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import {
@@ -257,6 +258,17 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
   const [reactions, setReactions] = useState<Map<string, Reaction>>(new Map());
   const [reactOn, setReactOn] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  // Copy a message (Ed, 2026-12-28): the button sits beside like/love; "Copied" shows for 1.5s.
+  const [copied, setCopied] = useState<string | null>(null);
+  const copyMsg = async (m: Shown) => {
+    try {
+      await navigator.clipboard.writeText(m.body);
+      setCopied(m.id);
+      window.setTimeout(() => setCopied((c) => (c === m.id ? null : c)), 1500);
+    } catch {
+      /* clipboard blocked: the text can still be selected by hand */
+    }
+  };
   const loadR = useCallback(async () => {
     const r = await loadReactions(id);
     if (!r) return;
@@ -407,18 +419,27 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
               const who = mine ? active.me : other;
               const r = reactions.get(m.id);
               const canReact = reactOn && !mine && !m.pending && !other.gone;
+              const canPick = !m.pending;
               return (
                 <li key={m.id} className={r ? "pb-3" : undefined}>
                   {newDay && now && <p className="my-4 text-center text-[11.5px] uppercase tracking-[0.16em] text-(--mx-faint)">{dayLabel(m.created_at, now)}</p>}
                   <div className={`group/msg flex items-end gap-2 ${mine ? "flex-row-reverse" : ""} ${gap && !newDay ? "mt-3" : ""}`}>
                     {endsRun ? <PresenceAvatar id={m.sender_id} photo={who.photo_url} name={who.first_name} size={28} /> : <span className="w-9 shrink-0" aria-hidden="true" />}
                     <div
-                      className={`relative max-w-[75%] whitespace-pre-wrap break-words rounded-[14px] px-3.5 py-2 text-[15px] leading-snug ${
+                      className={`relative max-w-[75%] select-text whitespace-pre-wrap break-words rounded-[14px] px-3.5 py-2 text-[15px] leading-snug ${
                         mine ? "rounded-br-[4px] bg-(--mx-gold) text-[#141414]" : "rounded-bl-[4px] border border-(--mx-line) bg-(--mx-raised) text-(--mx-text)"
-                      } ${m.pending ? "opacity-60" : ""} ${canReact ? "cursor-pointer" : ""}`}
-                      onClick={canReact ? () => setPicked(picked === m.id ? null : m.id) : undefined}
+                      } ${m.pending ? "opacity-60" : ""} ${canPick ? "cursor-pointer" : ""}`}
+                      onClick={
+                        canPick
+                          ? () => {
+                              // Selecting text by hand isn't a tap.
+                              if (window.getSelection()?.toString()) return;
+                              setPicked(picked === m.id ? null : m.id);
+                            }
+                          : undefined
+                      }
                     >
-                      {m.body}
+                      {withLinks(m.body, mine)}
                       {now && <span className={`ml-2 inline-block translate-y-px text-[11px] ${mine ? "text-[#141414]/60" : "text-(--mx-faint)"}`}>{m.pending ? "Sending…" : time(m.created_at)}</span>}
                       {r && (
                         // The reaction on the bubble's bottom corner. Yours (on their message) takes it off when tapped.
@@ -437,10 +458,11 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
                         </button>
                       )}
                     </div>
-                    {canReact && (
-                      // Like / love: on hover (desktop) or after a tap on the message (phones).
-                      <div className={`items-center gap-1 self-center ${picked === m.id ? "flex" : "hidden [@media(hover:hover)]:group-hover/msg:flex"}`}>
-                        {(["like", "love"] as const).map((k) => (
+                    {canPick && (
+                      // Like / love (their messages) and Copy (any message): on hover (desktop) or
+                      // after a tap on the message (phones).
+                      <div className={`items-center gap-1 self-center ${picked === m.id || copied === m.id ? "flex" : "hidden [@media(hover:hover)]:group-hover/msg:flex"} ${mine ? "flex-row-reverse" : ""}`}>
+                        {canReact && (["like", "love"] as const).map((k) => (
                           <button
                             key={k}
                             type="button"
@@ -453,6 +475,22 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
                             <ReactGlyph kind={k} />
                           </button>
                         ))}
+                        <button
+                          type="button"
+                          onClick={() => void copyMsg(m)}
+                          title={copied === m.id ? "Copied" : "Copy"}
+                          aria-label={copied === m.id ? "Copied" : "Copy this message"}
+                          className={`grid h-8 place-items-center rounded-full border transition-colors ${copied === m.id ? "border-[#d4a030] bg-[#d4a030]/20 px-2.5 text-[12px] font-medium text-[#d4a030]" : "w-8 border-(--mx-line-strong) text-(--mx-muted) hover:border-[#d4a030]/60 hover:text-[#d4a030]"}`}
+                        >
+                          {copied === m.id ? (
+                            <span className="flex items-center gap-1">
+                              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5"><path d="M20 6 9 17l-5-5" /></svg>
+                              Copied
+                            </span>
+                          ) : (
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                          )}
+                        </button>
                       </div>
                     )}
                   </div>
@@ -502,6 +540,89 @@ function Thread({ meId, active }: { meId: string; active: NonNullable<Active> })
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+/* Web addresses in a message open in a new tab (Ed, 2026-12-28: a Zoom link George couldn't
+   click). Tapping a link doesn't open the reaction picker. */
+const URL_RE = /(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+)/gi;
+function withLinks(text: string, mine: boolean) {
+  return text.split(URL_RE).map((part, i) => {
+    if (i % 2 === 0 || !part) return part;
+    const trail = part.match(/[.,!?;:)\]]+$/)?.[0] ?? "";
+    const url = trail ? part.slice(0, -trail.length) : part;
+    const meet = meetingOf(url);
+    if (meet) return <MeetingCard key={i} url={url} meet={meet} mine={mine} />;
+    return (
+      <span key={i}>
+        <a
+          href={url.startsWith("http") ? url : `https://${url}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className={`break-all underline underline-offset-2 ${mine ? "decoration-[#141414]/50 hover:decoration-[#141414]" : "text-[#e2b34e] decoration-[#d4a030]/40 hover:decoration-[#d4a030]"}`}
+        >
+          {url}
+        </a>
+        {trail}
+      </span>
+    );
+  });
+}
+
+/* Meeting links (Zoom, Google Meet, Teams) show as a card with a Join button instead of a long
+   address (Ed, 2026-12-28). */
+type Meeting = { app: string; detail: string };
+function meetingOf(raw: string): Meeting | null {
+  let u: URL;
+  try {
+    u = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.toLowerCase();
+  if (host === "zoom.us" || host.endsWith(".zoom.us")) {
+    const id = u.pathname.match(/\/(?:j|w|wc\/join|s)\/(\d{9,11})/)?.[1];
+    if (!id && !/^\/(my|j|w|wc|s)\//.test(u.pathname)) return null;
+    const pretty = id ? (id.length === 11 ? `${id.slice(0, 3)} ${id.slice(3, 7)} ${id.slice(7)}` : `${id.slice(0, 3)} ${id.slice(3, 6)} ${id.slice(6)}`) : "";
+    return { app: "Zoom meeting", detail: pretty ? `Meeting ID ${pretty}` : "zoom.us" };
+  }
+  if (host === "meet.google.com") {
+    const code = u.pathname.slice(1).split("/")[0];
+    return code ? { app: "Google Meet", detail: code } : null;
+  }
+  if (host === "teams.microsoft.com" || host === "teams.live.com") {
+    return /meet|meetup-join/i.test(u.pathname) ? { app: "Microsoft Teams meeting", detail: host } : null;
+  }
+  return null;
+}
+
+function MeetingCard({ url, meet, mine }: { url: string; meet: Meeting; mine: boolean }) {
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className={`my-1.5 flex min-w-[220px] items-center gap-3 rounded-[10px] border p-2.5 whitespace-normal ${mine ? "border-[#141414]/20 bg-[#141414]/10" : "border-(--mx-line-strong) bg-(--mx-panel-solid)"}`}
+    >
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${mine ? "bg-[#141414] text-[#d4a030]" : "bg-[#d4a030]/15 text-[#d4a030]"}`}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
+          <path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11" />
+          <rect x="2" y="6" width="14" height="12" rx="2" />
+        </svg>
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block text-[14px] font-semibold">{meet.app}</span>
+        <span className={`block truncate text-[12px] ${mine ? "text-[#141414]/65" : "text-(--mx-faint)"}`}>{meet.detail}</span>
+      </span>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`group inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-[13px] font-semibold transition-opacity hover:opacity-90 [&_svg]:h-[1.1em] [&_svg]:w-[1.1em] ${mine ? "bg-[#141414] text-[#d4a030]" : "bg-(--mx-gold) text-[#141414]"}`}
+      >
+        Join meeting
+        <OutboundArrow />
+      </a>
     </div>
   );
 }

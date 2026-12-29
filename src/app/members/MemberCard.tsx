@@ -7,6 +7,7 @@ import ContactIcons from "./ContactIcons";
 import PresenceAvatar from "./(app)/PresenceAvatar";
 import { LevelIcons } from "./LevelBadges";
 import ClampText from "./ClampText";
+import StarButton from "./StarButton";
 
 /**
  * A member's card, the ONE design used by both the Members directory and the "How members see
@@ -44,6 +45,7 @@ export default function MemberCard({
   className = "",
   topBar = false,
   profileHref,
+  star,
 }: {
   m: CardMember;
   /** Your own card: a "You" tag, and Edit profile instead of a message button. */
@@ -61,6 +63,8 @@ export default function MemberCard({
   topBar?: boolean;
   /** Their full profile page: adds "View full profile" at the foot. */
   profileHref?: string;
+  /** The My people star (directory only): only you see who you starred. */
+  star?: { on: boolean; onToggle: () => void };
 }) {
   const name = [m.first_name.trim(), m.last_name.trim()].filter(Boolean).join(" ") || "Member";
   const role = [m.role.trim(), (m.business ?? "").trim()].filter(Boolean).join(" · ");
@@ -92,6 +96,7 @@ export default function MemberCard({
           </p>
           {role && <p className="mt-1 text-[14px] leading-snug text-(--mx-gold-text)">{role}</p>}
         </div>
+        {star && !you && <StarButton on={star.on} name={m.first_name || name} onToggle={star.onToggle} className="-mr-2 -mt-1 ml-auto self-start" />}
       </div>
 
       {services.length > 0 && (
