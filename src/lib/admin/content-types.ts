@@ -17,6 +17,7 @@ import { postFrontmatterSchema } from "../blog/schema";
 import { eventFrontmatterSchema, EVENT_GROUPS_ON, ROOM_NAMES, ROOM_SLUGS } from "../events/schema";
 import { productionStatus } from "../events/status";
 import { roomFrontmatterSchema } from "../rooms/schema";
+import { announcementFrontmatterSchema } from "../announcements/schema";
 
 export const posts = defineContentType({
   id: "posts",
@@ -176,7 +177,31 @@ export const rooms = defineContentType({
 
 
 
-export const contentTypes = { posts, events, rooms } as const;
+// Announcements (Ed, 2026-12-28): a short notice from George on the members home screen between
+// two dates. No public page of its own, so it has no PUBLIC_URLS line.
+export const announcements = defineContentType({
+  id: "announcements",
+  label: "Announcements",
+  singular: "Announcement",
+  icon: "mic",
+  schema: announcementFrontmatterSchema,
+  folder: "content/announcements",
+  filename: (fm) => `${String(fm.slug)}.mdx`,
+  body: null,
+  // Everything is in the fields, so no Description box (Studio 0.33).
+  showBody: false,
+  newSubtitle: "Members see it as a banner on their home screen between the two dates. They can close it.",
+  order: ["title", "message", "showFrom", "showUntil", "link", "linkLabel", "slug"],
+  status: (fm) => {
+    const d = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+    const from = String(fm.showFrom ?? ""), until = String(fm.showUntil ?? "");
+    if (until && until < d) return { label: "Ended", tone: "neutral", past: true };
+    if (from > d) return { label: `Starts ${from}`, tone: "neutral", past: false };
+    return { label: "Showing now", tone: "up", past: false };
+  },
+});
+
+export const contentTypes = { posts, events, rooms, announcements } as const;
 export type ContentTypeId = keyof typeof contentTypes;
 
 /** Where a published item lives on the public site, per type — a type with no page of its own is simply absent. */

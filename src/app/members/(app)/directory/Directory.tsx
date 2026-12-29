@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CATEGORIES, categoriesOf } from "../../../../lib/members/categories";
 import { startConversation } from "../../../../lib/members/messages";
+import { loadFavorites, setFavorite } from "../../../../lib/members/favorites";
+import StarButton from "../../StarButton";
 import { usePresence, type Presence } from "../../../../lib/members/presence";
 import { ROOMS } from "../../../../lib/venue/data";
 import { linkHref } from "../../../../lib/members/full-profile";
@@ -79,6 +81,25 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
   const { levels, byMember } = useLevels();
   const holds = (m: DirMember, levelId: string) => (byMember.get(m.id) ?? []).some((x) => x.level.id === levelId);
   const [q, setQ] = useState("");
+  // My people (Ed, 2026-12-28): stars, private to you. null until the favorites migration has run.
+  const [favs, setFavs] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    void loadFavorites().then(setFavs);
+  }, []);
+  const toggleFav = async (id: string) => {
+    if (!favs) return;
+    const on = !favs.has(id);
+    const flip = (yes: boolean) =>
+      setFavs((f) => {
+        const next = new Set(f);
+        if (yes) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+    flip(on);
+    if (!(await setFavorite(id, on))) flip(!on);
+  };
+  const starFor = (m: DirMember) => (favs && m.id !== meId ? { on: favs.has(m.id), onToggle: () => void toggleFav(m.id) } : undefined);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   // Opens (or starts) your private conversation with them.
@@ -98,7 +119,6 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
     () => new Map(list.map((m) => [m.id, { offers: categoriesOf(`${m.role} ${m.offers}`), looking: categoriesOf(m.looking), role: m.role.trim() }])),
     [list],
   );
-  const roles = useMemo(() => [...new Set(list.map((m) => m.role.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [list]);
   // Every service tag in use, most common first, for the "Services" filter.
   const services = useMemo(() => {
     const n = new Map<string, { label: string; count: number }>();
@@ -116,10 +136,10 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
     const on = (k: string) => (k === skip ? [] : (f[k] ?? []));
     if (on("offers").length && !on("offers").some((c) => x.offers.has(c))) return false;
     if (on("looking").length && !on("looking").some((c) => x.looking.has(c))) return false;
-    if (on("roles").length && !on("roles").includes(x.role)) return false;
     if (on("services").length && !on("services").some((k) => m.services.some((s) => s.toLowerCase() === k))) return false;
     if (on("where").length && !on("where").some((w) => (w === "here" ? at?.kind === "here" : w === "onway" ? at?.kind === "on_way" : at?.kind === "here" && at.room === w))) return false;
     if (on("msg").length && !m.can_message) return false;
+    if (on("fav").length && !favs?.has(m.id)) return false;
     if (on("level").length && !on("level").some((l) => holds(m, l))) return false;
     return true;
   };
@@ -135,9 +155,9 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
     ...(flt.where ?? []).map((v) => ({ key: "where", v, label: whereLabel(v) })),
     ...(flt.offers ?? []).map((v) => ({ key: "offers", v, label: `Offers: ${catLabel(v)}` })),
     ...(flt.looking ?? []).map((v) => ({ key: "looking", v, label: `Looking for: ${catLabel(v)}` })),
-    ...(flt.roles ?? []).map((v) => ({ key: "roles", v, label: v })),
     ...(flt.services ?? []).map((v) => ({ key: "services", v, label: services.find((s) => s.k === v)?.label ?? v })),
     ...(flt.msg ?? []).map((v) => ({ key: "msg", v, label: "Open to messages" })),
+    ...(flt.fav ?? []).map((v) => ({ key: "fav", v, label: "My people" })),
     ...(flt.level ?? []).map((v) => ({ key: "level", v, label: levels.find((l) => l.id === v)?.name ?? "Level" })),
   ];
 
@@ -196,6 +216,7 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
               onToggle={(k, v) => setFlt((f) => toggleIn(f, k, v))}
               onClear={() => setFlt({})}
               groups={[
+                ...(favs ? [{ key: "fav", title: "My people", options: [{ v: "fav", label: "People I starred", n: countFor("fav", (m) => favs.has(m.id)) }] }] : []),
                 ...(levels.length
                   ? [{ key: "level", title: "Membership level", options: levels.map((l) => ({ v: l.id, label: l.name, n: countFor("level", (m) => holds(m, l.id)) })) }]
                   : []),
@@ -213,7 +234,6 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
                 ...(services.length
                   ? [{ key: "services", title: "Services", options: services.map((s) => ({ v: s.k, label: s.label, n: countFor("services", (m) => m.services.some((x) => x.toLowerCase() === s.k)) })) }]
                   : []),
-                { key: "roles", title: "What they do", options: roles.map((r) => ({ v: r, label: r, n: countFor("roles", (m) => m.role.trim() === r) })) },
                 { key: "msg", title: "Messages", options: [{ v: "open", label: "Open to messages from me", n: countFor("msg", (m) => m.can_message) }] },
               ]}
             />
@@ -254,6 +274,7 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
                       {note ? <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-(--mx-faint)">{note}</span> : null}
                     </span>
                   </button>
+                  {starFor(m) ? <StarButton on={starFor(m)!.on} name={m.first_name || name} onToggle={starFor(m)!.onToggle} /> : null}
                   <div className="shrink-0 max-sm:hidden">
                     <ContactIcons
                       name={m.first_name || name}
@@ -279,6 +300,7 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
                       editHref={me ? "/members/settings" : undefined}
                       note={note}
                       profileHref={`/members/directory/${m.id}`}
+                      star={starFor(m)}
                     />
                   </div>
                 ) : null}
@@ -306,6 +328,7 @@ export default function Directory({ list, meId }: { list: DirMember[]; meId: str
                   editHref={me ? "/members/settings" : undefined}
                   note={presenceNote(presence.get(m.id))}
                   profileHref={`/members/directory/${m.id}`}
+                  star={starFor(m)}
                 />
               </li>
             );
