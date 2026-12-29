@@ -86,7 +86,9 @@ const OG_IMAGE = `${SITE_URL}${OG_IMAGE_PATH}`;
  */
 const organizationJsonLd = {
   "@context": "https://schema.org",
-  "@type": "Organization",
+  // A LocalBusiness with its full address and hours (audit, 2026-12-29: "Schema is missing
+  // address"). Google and AI tools match this name, address and phone against the listings.
+  "@type": "LocalBusiness",
   "@id": ORGANIZATION_ID,
   name: SITE_NAME,
   legalName: LEGAL_ENTITY,
@@ -95,7 +97,23 @@ const organizationJsonLd = {
   description: SITE_DESCRIPTION,
   ...(CONTACT_EMAIL ? { email: CONTACT_EMAIL } : {}),
   ...(PHONE_TEL ? { telephone: PHONE_TEL } : {}),
+  address: { "@type": "PostalAddress", streetAddress: "6713 Rudderow Ave", addressLocality: "Pennsauken", addressRegion: "NJ", postalCode: "08109", addressCountry: "US" },
+  // US Census geocoder, the same point the About page map uses.
+  geo: { "@type": "GeoCoordinates", latitude: 39.952732, longitude: -75.039891 },
+  openingHoursSpecification: [
+    { "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], opens: "09:00", closes: "20:00" },
+  ],
   ...(SOCIAL_LINKS.length ? { sameAs: SOCIAL_LINKS.map((s) => s.url) } : {}),
+};
+
+/* The site itself, as Google sees it: name, address and who runs it (audit, 2026-12-29: the old
+ * site's WebSite block went missing in the rebuild). Points at the LocalBusiness by its @id. */
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: SITE_NAME,
+  url: SITE_URL,
+  publisher: { "@id": ORGANIZATION_ID },
 };
 
 /** The browser and home-screen app chrome: the site's black. */
@@ -141,6 +159,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           there is no theme-scope id or pre-paint bootstrap here. */}
       <body className="min-h-full flex flex-col">
         <JsonLd data={organizationJsonLd} />
+        <JsonLd data={websiteJsonLd} />
         {/* First-party analytics beacon — no-ops entirely until
             GA4_MEASUREMENT_ID + GA4_API_SECRET are set (see .env.example
             and api/t/route.ts). Zero third-party JS either way. */}

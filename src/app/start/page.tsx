@@ -2,7 +2,6 @@ import Nav from "../components/Nav";
 import Footer from "../components/Footer";
 import Survey from "../components/widgets/Survey";
 import { buildPageMetadata } from "../../lib/seo";
-import { SITE_NAME } from "../../lib/site-config";
 import { ROOMS, USES } from "../../lib/survey/flow";
 import { surveyRooms } from "../../lib/survey/rooms";
 // Not a hook, despite the name; renamed so the hooks lint rule doesn't mistake it for one.
@@ -15,7 +14,7 @@ import { useById as findUse } from "../../lib/rooms/uses";
  * `?path=room&room=wood-room&use=podcast` pre-selects (see lib/survey/flow.ts).
  */
 export const metadata = buildPageMetadata({
-  title: `Start here — ${SITE_NAME}`,
+  title: "Start Here",
   description: "Book a room, join the Plex Collective, make something, or get a website built. Tell us what brings you to SoundPlex and we'll take it from there.",
   path: "/start",
   focusKeyword: "soundplex start",

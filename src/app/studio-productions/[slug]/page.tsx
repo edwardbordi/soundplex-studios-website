@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!item || item.frontmatter.visibility !== "public") return {};
   const fm = item.frontmatter;
   return buildPageMetadata({
-    title: `${fm.title} — ${SITE_NAME}`,
+    title: fm.title,
     description: fm.summary,
     path: `/studio-productions/${fm.slug}`,
     focusKeyword: fm.title,

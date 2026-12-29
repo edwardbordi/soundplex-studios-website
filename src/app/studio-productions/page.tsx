@@ -7,7 +7,7 @@ import JsonLd from "../components/JsonLd";
 import WhatsOn from "../components/widgets/WhatsOn";
 import TicketReturn from "../components/widgets/TicketReturn";
 import { buildPageMetadata, breadcrumbJsonLd } from "../../lib/seo";
-import { SHOW_SAMPLE_EVENTS, SITE_NAME } from "../../lib/site-config";
+import { SHOW_SAMPLE_EVENTS } from "../../lib/site-config";
 import { getCalendarItems, getPublicEvents, getUpcomingAndPast } from "../../lib/events/public";
 import { getAllRooms } from "../../lib/rooms/rooms";
 import { eventJsonLds } from "./event-jsonld";
@@ -26,8 +26,8 @@ import { eventJsonLds } from "./event-jsonld";
  */
 export const metadata = buildPageMetadata({
   // George, 2026-11-23 (zoning): studio productions, not live music, comedy or shows.
-  title: `Studio Productions — podcasts, music videos, workshops & screenings — ${SITE_NAME}`,
-  description: "What’s being made at SoundPlex in Pennsauken, NJ: podcast recordings, music and video productions, livestreams, creative workshops, screenings and networking — and which rooms are free.",
+  title: "Studio Productions in Pennsauken, NJ",
+  description: "Podcasts, music and video productions, livestreams, workshops and screenings made at SoundPlex in Pennsauken, NJ, and which rooms are free.",
   path: "/studio-productions",
   focusKeyword: "studio productions Pennsauken NJ",
 });

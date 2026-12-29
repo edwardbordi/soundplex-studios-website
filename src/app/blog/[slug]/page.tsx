@@ -16,6 +16,7 @@ import { getAllPosts, getAllSlugs, getPostBySlug } from "../../../lib/blog/posts
 import { getH2Sections } from "../../../lib/blog/headings";
 import { formatPostDate, readingTimeMinutes } from "../../../lib/blog/format";
 import { SITE_URL, SITE_NAME, OG_IMAGE_PATH } from "../../../lib/site-config";
+import { fitDescription, fitTitle } from "../../../lib/seo";
 import { breadcrumbJsonLd } from "../../../lib/seo";
 import mdxComponents from "../mdx-components";
 
@@ -61,13 +62,13 @@ export async function generateMetadata({
   const images = ogImagePath ? [toAbsoluteUrl(ogImagePath)] : undefined;
 
   return {
-    title: `${pageTitle} — ${SITE_NAME}`,
-    description: f.description,
+    title: fitTitle(pageTitle),
+    description: fitDescription(f.description),
     alternates: { canonical },
     openGraph: {
       type: "article",
       title: pageTitle,
-      description: f.description,
+      description: fitDescription(f.description),
       url: canonical,
       publishedTime: f.publishedAt.toISOString(),
       modifiedTime: (f.updatedAt ?? f.publishedAt).toISOString(),
@@ -77,7 +78,7 @@ export async function generateMetadata({
     twitter: {
       card: "summary_large_image",
       title: pageTitle,
-      description: f.description,
+      description: fitDescription(f.description),
       images,
     },
   };

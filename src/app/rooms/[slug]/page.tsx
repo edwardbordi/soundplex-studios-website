@@ -40,7 +40,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!room) return {};
   const r = room.frontmatter;
   return buildPageMetadata({
-    title: `${r.name} — ${r.tagline} — ${SITE_NAME}`,
+    // "WoodRoom: <tagline>" only when it still fits with the brand; else just the room's name.
+    title: `${r.name}: ${r.tagline.replace(/\.$/, "")} | ${SITE_NAME}`.length <= 60 ? `${r.name}: ${r.tagline.replace(/\.$/, "")}` : `${r.name}, a Room at ${SITE_NAME}`,
     description: r.description,
     path: `/rooms/${r.slug}`,
     focusKeyword: r.focusKeyword,
