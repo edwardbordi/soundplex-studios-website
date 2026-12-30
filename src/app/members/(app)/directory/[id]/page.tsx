@@ -119,9 +119,9 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
                 href={work.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex max-w-xl items-center gap-5 rounded-[8px] border border-(--mx-line-strong) bg-gradient-to-r from-[#d4a030]/[0.08] to-transparent p-3 pr-6 transition-colors duration-300 hover:border-[#d4a030]/55"
+                className="group flex w-full max-w-xl flex-col gap-4 rounded-[8px] border border-(--mx-line-strong) bg-gradient-to-b from-[#d4a030]/[0.08] to-transparent p-3 transition-colors duration-300 hover:border-[#d4a030]/55 sm:w-auto sm:flex-row sm:items-center sm:gap-5 sm:bg-gradient-to-r sm:pr-6"
               >
-                <span className="relative block aspect-[1200/630] w-36 shrink-0 overflow-hidden rounded-[5px] bg-black shadow-[0_10px_24px_-14px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:w-44">
+                <span className="relative block aspect-[1200/630] w-full shrink-0 overflow-hidden rounded-[5px] bg-black shadow-[0_10px_24px_-14px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:w-44">
                   {/* A plain img: the picture lives on the member's own site, any host. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -132,7 +132,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                   />
                 </span>
-                <span className="min-w-0">
+                <span className="min-w-0 px-1 pb-1 sm:p-0">
                   {preview.title && <span className="line-clamp-2 block text-[16px] font-semibold leading-snug text-(--mx-text)">{preview.title}</span>}
                   <span className="mt-1.5 flex items-center gap-1 text-[13.5px] text-(--mx-gold-text)">
                     <span className="truncate">{preview.host}</span>
