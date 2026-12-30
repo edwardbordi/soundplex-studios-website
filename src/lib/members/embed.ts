@@ -1,6 +1,6 @@
 /**
  * A member's featured work (Ed, 2026-12-22): a link turned into something playable on their profile
- * page where the site knows how (YouTube, Vimeo, SoundCloud, Spotify); anything else shows as a link.
+ * page where the site knows how (YouTube, Vimeo, SoundCloud, Spotify); anything else shows as a link (with a preview card when the page has a share picture: link-preview.ts).
  * Pure: the iframe src is built only from ids we parsed, never the raw link.
  */
 export type Embed =

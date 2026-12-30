@@ -667,7 +667,7 @@ export default function ProfileForm({ mode, next = "/members", section: tabProp,
                     const e = embedFor(f.featured_url);
                     if (!f.featured_url.trim()) return "One piece that shows what you do best. Videos and tracks play right on your profile.";
                     if (!e) return "That doesn’t look like a link yet.";
-                    return e.kind === "link" ? "Shows as a link on your profile." : e.kind === "video" ? "Plays as a video on your profile." : "Plays as a track on your profile.";
+                    return e.kind === "link" ? "Shows as a preview card on your profile, using the page\u2019s share picture if it has one." : e.kind === "video" ? "Plays as a video on your profile." : "Plays as a track on your profile.";
                   })()}
                 </span>
               </label>
