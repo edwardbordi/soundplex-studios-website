@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { embedFor } from "../../../../../lib/members/embed";
+import { linkPreview } from "../../../../../lib/members/link-preview";
+import OutboundArrow from "../../../../components/OutboundArrow";
 import { cleanServices, FULL_COLS, isMissingColumn, linkHref } from "../../../../../lib/members/full-profile";
 import { membersServer } from "../../../../../lib/members/server";
 import { isWebsite, parseSocial, socialHref, socialLabel } from "../../../../../lib/social";
@@ -58,6 +60,8 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
   const chips = socials.filter((s) => s !== site && !isWebsite(s));
   const services = cleanServices(r.services);
   const work = embedFor(str(r.featured_url));
+  // A plain link with a share picture shows as a preview card (Ed, 2026-12-30); otherwise the link.
+  const preview = work?.kind === "link" ? await linkPreview(work.href) : null;
   const photo = str(r.photo_url);
   const initials = (first[0] ?? "") + (str(r.last_name)[0] ?? "");
 
@@ -108,6 +112,34 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
               </div>
             ) : work.kind === "audio" ? (
               <iframe src={work.src} title={`${name}: featured work`} className="w-full rounded-[6px]" style={{ height: work.height }} allow="encrypted-media" loading="lazy" />
+            ) : preview ? (
+              // Thumbnail size (Ed, 2026-12-30), dressed like the rest of the members area: a soft gold
+              // wash, the picture framed with a hairline, and the round gold arrow the contact buttons use.
+              <a
+                href={work.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group inline-flex max-w-xl items-center gap-5 rounded-[8px] border border-(--mx-line-strong) bg-gradient-to-r from-[#d4a030]/[0.08] to-transparent p-3 pr-6 transition-colors duration-300 hover:border-[#d4a030]/55"
+              >
+                <span className="relative block aspect-[1200/630] w-36 shrink-0 overflow-hidden rounded-[5px] bg-black shadow-[0_10px_24px_-14px_rgba(0,0,0,0.9)] ring-1 ring-white/10 sm:w-44">
+                  {/* A plain img: the picture lives on the member's own site, any host. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={preview.image}
+                    alt=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                  />
+                </span>
+                <span className="min-w-0">
+                  {preview.title && <span className="line-clamp-2 block text-[16px] font-semibold leading-snug text-(--mx-text)">{preview.title}</span>}
+                  <span className="mt-1.5 flex items-center gap-1 text-[13.5px] text-(--mx-gold-text)">
+                    <span className="truncate">{preview.host}</span>
+                    <OutboundArrow />
+                  </span>
+                </span>
+              </a>
             ) : (
               <a href={work.href} target="_blank" rel="noopener noreferrer" className="break-all text-[15px] text-(--mx-gold-text) hover:underline">
                 {work.href.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "")}

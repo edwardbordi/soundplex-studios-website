@@ -504,7 +504,7 @@ Write it the way you'd introduce yourself at a Plex event: friendly and in your 
 - **Too vague:** "Passionate creative with years of experience. Contact me for more info."
 - **Too long:** One big paragraph listing every job you've had since school. Members skim, so pick the parts that matter to them.
 
-For **featured work**, paste a link to the one piece that best shows what you do. A YouTube or Vimeo video, or a SoundCloud or Spotify track, plays right on your profile page. Any other link, like a portfolio page or a project, shows as a link members can open.
+For **featured work**, paste a link to the one piece that best shows what you do. A YouTube or Vimeo video, or a SoundCloud or Spotify track, plays right on your profile page. Any other link, like a portfolio page or a project, shows as a preview card with the page's own picture and title, or as a plain link if the page has no share picture.
 
 - **Good:** A two-minute highlight reel on YouTube.
 - **Good:** Your latest single on Spotify or SoundCloud.
