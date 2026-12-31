@@ -1,4 +1,53 @@
 import type { NextConfig } from "next";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * HighLevel funnel pages at a path on this site (Ed, 2026-12-31): what George's old LeadConnector
+ * WordPress plugin did. content/funnel-pages.json lists { path, url, title }; each path becomes a
+ * FALLBACK rewrite to /funnel-frame/<slug>, which shows the funnel full-screen, framed from
+ * HighLevel (src/lib/funnel-pages explains why framed, not proxied). The address bar stays on
+ * soundplexstudios.com, and George keeps editing the funnel in HighLevel. Fallback means a real
+ * page on this site always wins: a listed path can never cover up one of ours. Only https funnel
+ * addresses and simple paths (/locallens, /free-session) are accepted; anything else is skipped,
+ * with a warning in the build log.
+ */
+type FunnelPage = { path: string; url: string };
+function funnelPages(): FunnelPage[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(join(process.cwd(), "content", "funnel-pages.json"), "utf8"));
+  } catch {
+    return [];
+  }
+  const list = (raw as { pages?: unknown })?.pages;
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: FunnelPage[] = [];
+  for (const p of list) {
+    const path = typeof p?.path === "string" ? p.path.trim().replace(/\/+$/, "").toLowerCase() : "";
+    const url = typeof p?.url === "string" ? p.url.trim() : "";
+    let ok = /^\/[a-z0-9][a-z0-9-]{0,60}$/.test(path) && !seen.has(path);
+    try {
+      ok = ok && new URL(url).protocol === "https:";
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      console.warn(`[funnel-pages] skipped ${JSON.stringify(p)}: needs a simple /path and an https funnel address`);
+      continue;
+    }
+    seen.add(path);
+    out.push({ path, url });
+  }
+  return out;
+}
+
+const rewrites = async () => ({
+  beforeFiles: [],
+  afterFiles: [],
+  fallback: funnelPages().map((p) => ({ source: p.path, destination: `/funnel-frame${p.path}` })),
+});
 
 /**
  * Site-wide redirects. EMPTY by default — add your own when you migrate an old
@@ -108,6 +157,7 @@ const headers = async () => [
 
 const nextConfig: NextConfig = {
   redirects,
+  rewrites,
   headers,
 
   /* ── Ship content/ with the server bundle ────────────────────────────────
