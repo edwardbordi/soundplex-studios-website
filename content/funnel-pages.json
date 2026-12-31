@@ -1,0 +1,14 @@
+{
+  "_about": "HighLevel funnel pages shown at a path on this site (what the old LeadConnector WordPress plugin did). Each path shows the funnel full-screen, framed from HighLevel, so its steps, forms and robot check keep working; the address bar stays on this site. A real page on the site always wins over a path listed here. Edited from Studio › Settings › HighLevel.",
+  "pages": [
+    {
+      "path": "/local-lens",
+      "url": "https://sites.leadconnectorhq.com/preview/2RTRlDbOgjU1mE1UM7vI",
+      "title": "Local Lens Broadcasting",
+      "funnelId": "m7tsZOeCnxx5gYD3bHRK",
+      "funnelName": "Local Lens Broadcasting",
+      "pageId": "2RTRlDbOgjU1mE1UM7vI",
+      "pageName": "Offer"
+    }
+  ]
+}
